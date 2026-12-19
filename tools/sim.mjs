@@ -1,0 +1,52 @@
+// Headless test: generates levels and runs CPU-only matches in Node.
+//   node tools/sim.mjs            -> 20 matches of 4 bots, prints stats
+//   node tools/sim.mjs 50 6       -> 50 matches of 6 bots
+// Checks for crashes, NaN positions, fighters stuck in walls, and reports how KOs happen.
+
+import { generate, THEME_KEYS } from '../site/js/game/gen.js';
+import { World } from '../site/js/game/world.js';
+import { Bot } from '../site/js/game/bot.js';
+import { STEP } from '../site/js/game/const.js';
+import { embedded } from '../site/js/game/physics.js';
+
+const matches = +process.argv[2] || 20;
+const players = +process.argv[3] || 4;
+const maxSecs = 240;
+
+let totalKO = 0, koPct = [], causes = {}, durations = [], timeouts = 0, problems = 0, events = {};
+const t0 = Date.now();
+for (let m = 0; m < matches; m++) {
+  const seed = THEME_KEYS[m % THEME_KEYS.length] + '-M' + m;
+  const level = generate(seed);
+  const W = new World(level, { mode: 'match', stocks: 3, items: true });
+  const bots = [];
+  for (let i = 0; i < players; i++) { W.addFighter(i + 1, i, 'CPU' + (i + 1), i); bots.push(new Bot(i + 1, 0.4 + Math.random() * 0.5)); }
+  const byId = new Map(bots.map(b => [b.id, b]));
+  let frames = 0;
+  const pctBefore = new Map();
+  while (!W.over && frames < maxSecs * 60) {
+    for (const f of W.fighters) if (!f.dead) pctBefore.set(f.id, f.pct);
+    W.step(id => byId.get(id).input(W, STEP));
+    frames++;
+    for (const e of W.events) {
+      events[e.type] = (events[e.type] || 0) + 1;
+      if (e.type === 'ko') { totalKO++; causes[e.cause] = (causes[e.cause] || 0) + 1; koPct.push(pctBefore.get(e.id) || 0); }
+    }
+    W.events.length = 0;
+    for (const f of W.fighters) {
+      if (f.dead) continue;
+      if (!Number.isFinite(f.x) || !Number.isFinite(f.y)) { problems++; console.log('NaN position', seed, f.id); f.x = 100; f.y = 100; }
+      if (embedded(W.level, f)) { problems++; console.log('embedded', seed, f.id, f.x.toFixed(1), f.y.toFixed(1), f.state); }
+    }
+  }
+  if (!W.over) timeouts++;
+  durations.push(frames / 60);
+}
+koPct.sort((a, b) => a - b);
+const q = p => koPct[Math.floor(p * (koPct.length - 1))] ?? 0;
+console.log(`${matches} matches x ${players} bots in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+console.log('match length (s): avg', (durations.reduce((a, b) => a + b, 0) / durations.length).toFixed(1), 'timeouts', timeouts);
+console.log('KOs', totalKO, 'by cause', causes);
+console.log('damage % at KO: 25th', q(0.25), 'median', q(0.5), '75th', q(0.75));
+console.log('events', events);
+console.log(problems ? `PROBLEMS: ${problems}` : 'no problems found');

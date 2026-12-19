@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.brawlbox.controller",
+    "sha256_cert_fingerprints": ["2B:AC:7C:03:6D:D6:D1:22:E7:F4:2B:CE:28:27:79:8B:43:9E:A6:61:2E:BA:BA:C4:B4:CB:D2:8F:E2:64:46:EC"]
+  }
+}]

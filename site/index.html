@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Brawlbox</title>
+<meta name="description" content="Couch platform fighter. One screen, phones are the controllers.">
+<meta name="theme-color" content="#120f1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<section id="home" class="hidden">
+  <div class="homecard">
+    <h1 class="logo">BRAWL<span>BOX</span></h1>
+    <p class="tag">Couch platform fighter. One screen. Phones are the controllers.</p>
+    <button id="btnScan" class="big hidden">Scan the QR code</button>
+    <a id="btnHost" class="big btn" href="?host">Host a game on this screen</a>
+    <form id="joinForm" class="joinform">
+      <input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters">
+      <button type="submit">Join</button>
+    </form>
+    <a id="homeApk" class="small hidden" href="./app">Get the Android controller app</a>
+    <p class="small muted">Open this site on a TV or laptop and press <b>Host</b>. Everyone scans the QR code with their phone.</p>
+  </div>
+</section>
+
+<!-- ============ HOST (big screen) ============ -->
+<section id="host" class="hidden">
+  <div id="stage">
+    <canvas id="game" width="480" height="270"></canvas>
+    <div id="hud"></div>
+    <div id="lobby">
+      <div class="panel join">
+        <div id="qr" class="qr"></div>
+        <div class="joininfo">
+          <div class="lbl">Scan to join</div>
+          <div class="code" id="code">----</div>
+          <div class="small" id="joinUrl"></div>
+          <div class="small muted">Android app: <span id="appUrl"></span></div>
+          <div class="small status" id="netStatus"></div>
+        </div>
+      </div>
+      <div class="panel opts">
+        <div class="logo sm">BRAWL<span>BOX</span></div>
+        <div class="row"><span id="levelName"></span><button id="levelCode" class="code-btn" title="Enter a level code"></button></div>
+        <div class="row"><button id="btnNewLevel">New level</button><select id="themeSel"></select></div>
+        <div class="row"><span>Lives</span><button id="stockMinus" class="sq">−</button><b id="stocks">3</b><button id="stockPlus" class="sq">+</button>
+          <label class="chk"><input type="checkbox" id="itemsOn" checked> Items</label></div>
+        <div class="row"><span id="playerCount"></span><button id="btnBot">+ CPU</button><button id="btnBotRemove">− CPU</button></div>
+        <button id="btnStart" class="big">Start match</button>
+        <div class="row"><button id="btnFull" class="ghost">Fullscreen</button></div>
+        <div class="tiny muted">Keyboard: arrows/WASD · Space jump · J attack · K heavy · L dash · H throw. Gamepads: press any button. Enter start · N new level · B add CPU · Tab hide</div>
+      </div>
+    </div>
+    <div id="joinCorner" class="hidden"></div>
+    <div id="soundHint">🔊 Click or press a key to turn on sound</div>
+    <div id="banner" class="hidden"></div>
+    <div id="results" class="hidden">
+      <div class="panel">
+        <h2 id="winnerTxt"></h2>
+        <table><thead><tr><th>#</th><th>Fighter</th><th>KOs</th><th>Falls</th><th>Damage</th></tr></thead><tbody id="resRows"></tbody></table>
+        <div class="row center"><button id="btnNext" class="big">Next level</button><button id="btnRematch">Rematch</button><button id="btnLobby">Lobby</button></div>
+        <div class="tiny muted">Enter or the first phone's ▶ starts the next level</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PAD (phone controller) ============ -->
+<section id="pad" class="hidden">
+  <div id="padJoin">
+    <h1 class="logo">BRAWL<span>BOX</span></h1>
+    <div class="small">Room <b id="padCode"></b></div>
+    <form id="padJoinForm">
+      <input id="padName" maxlength="12" placeholder="Your name" autocomplete="nickname">
+      <button type="submit" class="big">Join the fight</button>
+    </form>
+    <a id="apkLink" class="small" href="./app">Get the Android controller app (vibration, no browser bars)</a>
+    <p class="tiny muted">Turn your phone sideways. Left thumb: move. Right thumb: buttons.</p>
+  </div>
+  <div id="padCtl" class="hidden">
+    <div class="topbar">
+      <span class="chip" id="padChip"></span>
+      <span id="padNameLbl"></span>
+      <b id="padPct">0%</b>
+      <span id="padStocks"></span>
+      <span id="padWeapon"></span>
+      <span class="spacer"></span>
+      <button id="padStart" class="hidden">▶ Start</button>
+      <button id="padMenu">⋯</button>
+    </div>
+    <div id="padInfo"></div>
+    <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
+    <div id="btnZone">
+      <div class="pbtn" data-b="2" id="bHeavy">HEAVY</div>
+      <div class="pbtn" data-b="3" id="bDash">DASH</div>
+      <div class="pbtn" data-b="1" id="bAttack">ATTACK</div>
+      <div class="pbtn" data-b="0" id="bJump">JUMP</div>
+      <div class="pbtn" data-b="4" id="bItem">THROW<br>GRAB</div>
+    </div>
+    <div id="padStatus" class="hidden"></div>
+    <div id="rotateHint">Turn your phone sideways ↻</div>
+    <div id="padSheet" class="hidden">
+      <button id="menuColor">Change colour</button>
+      <button id="menuRename">Change name</button>
+      <button id="menuNewLevel" class="hidden">New level</button>
+      <button id="menuFull">Fullscreen</button>
+      <button id="menuLeave">Leave</button>
+      <button id="menuClose" class="ghost">Close</button>
+    </div>
+  </div>
+</section>
+
+<div id="toast" class="hidden"></div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

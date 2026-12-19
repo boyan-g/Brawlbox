@@ -1,0 +1,134 @@
+# How Brawlbox is built
+
+A guide to the code for adding pieces, weapons, themes and modes. Back to the [README](../README.md).
+
+## Code map
+
+```
+site/index.html          the three screens: home, big screen (host), phone controller (pad)
+site/css/style.css
+site/js/main.js          picks the screen from the address (?host, ?join=CODE)
+site/js/host.js          big screen: lobby, QR code, players, match flow, results, HUD, sounds, haptics
+site/js/pad.js           phone controller: floating stick, 5 buttons, status bar, menu
+site/js/net.js           PeerJS (WebRTC) transport, and BroadcastChannel for ?local testing
+site/js/input.js         phone / keyboard / gamepad input -> one input format
+site/js/render.js        pixel renderer: themes, tiles, fighters, weapons, effects
+site/js/sprites.js       pixel-art sprites as text (weapons, items)
+site/js/sfx.js           synthesized sound effects (no audio files)
+
+site/js/game/            the game itself; no browser APIs, so it also runs in Node
+  const.js               sizes, colours, all movement and knockback tuning (PHYS)
+  tiles.js               the tile library
+  level.js               Level class and the save format
+  physics.js             box-vs-tile movement and collision
+  fighter.js             a fighter: movement, attacks, dashes, weapons
+  moves.js               attack definitions and the item library
+  world.js               one match: fighters, projectiles, items, changing tiles, particles, KOs
+  gen.js                 random level generator and themes
+  nav.js                 reachability graph (level validation, CPU pathing)
+  bot.js                 CPU fighters
+  rng.js                 seeded random numbers
+```
+
+## The loop
+
+`host.js` runs `world.step()` 60 times a second (fixed step), then `renderer.draw()` once per screen refresh.
+`world.step(getInput)` asks for each fighter's input (phone, keyboard, gamepad or bot), moves everything, and
+pushes events (`hit`, `ko`, `jump`, `boom`…) to `world.events`. The host turns those into sounds, phone
+vibration and pop-up text.
+
+Everything in `site/js/game/` is deterministic given the inputs and has no DOM, so `tools/sim.mjs` can play
+hundreds of CPU matches in seconds to check changes.
+
+## Units and tuning
+
+Tiles are 10×10 pixels; a level is 48×25 tiles (480×250 pixels) plus a 20 px HUD strip, so the canvas is
+480×270, exactly ×4 on a 1080p screen. Fighters are 8×13 pixels. Speeds are pixels per second.
+
+All the feel numbers are in `PHYS` in `const.js`: run speed, jump heights, coyote and buffer times, wall jump,
+dash, gravity, and for combat `koSpeed` (how hard a slam must be to KO), `techMul`, `launchGrav`, `launchDecay`.
+After changing knockback, run `node tools/sim.mjs 30 4` and look at "damage % at KO" (currently a median of about 160%).
+
+## Knockback
+
+`launch speed = base + growth × (victim's damage % / 100)`, with `dmg`, `base`, `growth` and the launch angle
+set per attack. Heavy attacks scale damage and growth by how long they were charged. A launched fighter tumbles
+with reduced gravity, and its speed drops by `launchDecay` per second. When it hits a surface faster than
+`koSpeed` it's KO'd (unless it teched in time and was going less than `koSpeed × techMul`). Slower than that, it bounces.
+
+## Adding a tile
+
+1. `tiles.js`: add an id to `TL` and its behaviour flags in `TP` (`solid`, `oneway`, `friction`, `sticky`,
+   `bounce`, `spike`, `lava`, `conveyor`, `crumble`, `breakable`, `spring`, `fan`).
+2. Behaviour that the flags don't cover goes in `fighter.js` (`onLand`, `onWallHit`, `onCeiling`) or in
+   `world.js` (`updateTiles` for anything with a timer).
+3. Its look: `render.js`, `drawStaticTile` for tiles that never change or `drawDynamicTiles` (and the `DYNAMIC`
+   set) for animated ones.
+4. To make the generator use it: add it to a theme in `gen.js` (`plat` weights for platform surfaces, `floor`
+   weights for floors) or write a placement step.
+
+## Adding a weapon
+
+1. `moves.js`: write its moveset (keys `g_neutral`, `g_side`, `g_up`, `g_down`, `a_*` for aerials, `h_*` for
+   heavies; missing keys fall back sensibly) and add it to `ITEMS` with a spawn `weight`. Ranged weapons use the
+   shared `shoot()` move and add a `case` in `fireWeapon()` in `fighter.js` for their projectile.
+2. Projectile behaviour (bouncing, sticking, returning, exploding) is in `updateProjectiles()` in `world.js`.
+3. Sprite: add a text sprite to `sprites.js` (`pivot` = where the hand holds it), and its held angle in
+   `poseFor()` in `render.js`.
+
+## Adding a theme
+
+Add an entry to `THEMES` in `gen.js` (how often each piece appears) and a palette to `THEME_PAL` in
+`render.js`, plus a background in `drawBackground()`.
+
+## The generator's rules
+
+1. Closed box: walls, ceiling and a two-row base.
+2. The left half is generated and mirrored to the right (conveyors and side spikes flip direction).
+3. Floor: segments of 3 to 8 tiles, height steps of at most 2.
+4. Pits (lava or spikes, 3 to 6 wide, sometimes with a crumbling or breakable bridge).
+5. Zones first, with their space reserved: gravity flip (with a landing platform under it), low gravity, fan updrafts.
+6. Pillars from the floor or ceiling, sometimes with spikes.
+7. Platforms: each new one goes 3 to 6 rows above a surface that already exists and within jump reach of it,
+   with 3 rows of headroom above, 2 below and 2 columns either side.
+8. Special surfaces, springs (only under tall open space), crates, spike patches, icicles.
+9. Portals (two crossing pairs) and moving platforms (horizontal across the middle, or elevators by the walls).
+10. Spawns: 4 picked far apart on the left (farthest-point sampling), mirrored to 8. Item spots away from spawns.
+11. Validation with `nav.js`: every spawn and item spot reachable from spawn 1 and back, every standable spot
+    can get back to spawn 1 (nothing traps you), at least 80% of standable spots reachable. The reachability
+    model is cautious (single and double jumps, no wall jumps or dashes), so real play always has more options.
+12. If any rule fails, try again with the next sub-seed (usually 1 or 2 tries, about 2 ms per level).
+
+## Level format (for the editor)
+
+`Level.toJSON()` / `Level.fromJSON()`:
+
+```jsonc
+{
+  "v": 1, "w": 48, "h": 25, "theme": "frost", "seed": "frost-K7F2Q", "name": "Frost Cavern",
+  "tiles": "1*49,0*46,1*2,...",          // run-length: tileId*count, row by row
+  "zones":   [{ "type": "flip", "x": 200, "y": 10, "w": 80, "h": 70 }],
+  "portals": [{ "x": 30, "y": 160, "w": 10, "h": 20, "to": 1 }, ...],
+  "movers":  [{ "x1": 160, "y1": 120, "x2": 290, "y2": 120, "w": 30, "period": 6, "phase": 0 }],
+  "spawns":    [{ "x": 5, "y": 22 }, ...],   // tile the fighter stands on
+  "itemSpots": [{ "x": 12, "y": 17 }, ...]
+}
+```
+
+Zones, portals and movers are in pixels; spawns and item spots are tile coordinates.
+The editor plan: paint with the tile list from `TILE_LIST`, place zones/portals/movers/spawns, run the same
+`nav.js` checks live (show unreachable spots in red), test-play instantly by building a `World` from the level,
+and share it as compressed JSON in a link.
+
+## Phone ↔ screen messages
+
+Phone → screen:
+- `{ t: 'hello', pid, name }` on connect; `pid` is kept on the phone so reconnecting gets the same fighter back.
+- `{ t: 'in', s, x, y, b, p }`: stick x/y (−100..100), held buttons bitmask `b`
+  (jump, attack, heavy, dash, item), press counters `p` (a tap shorter than a packet still counts). Sent on every change
+  and about 5 times a second as a heartbeat. The channel is unordered, so `s` drops late packets.
+- `{ t: 'cmd', c: 'start' | 'newlevel' | 'color' | 'leave' }`
+
+Screen → phone:
+- `{ t: 'welcome', color }`, `{ t: 'st', phase, leader, pct, stocks, w, ... }` 4 times a second,
+  `{ t: 'buzz', p: [ms, ...] }` vibration, `{ t: 'full' }`.

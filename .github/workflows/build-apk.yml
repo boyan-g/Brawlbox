@@ -1,0 +1,53 @@
+name: Build Android controller
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/build-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # GitHub's Ubuntu machines already have the Android SDK; just accept its licenses
+      - name: Check Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build the controller app
+        working-directory: android
+        env:
+          SITE: ${{ vars.BB_SITE_URL }}
+        run: |
+          chmod +x gradlew
+          if [ -n "$SITE" ]; then ./gradlew --no-daemon assembleDebug -PbbSiteUrl="$SITE"; else ./gradlew --no-daemon assembleDebug; fi
+
+      - name: Collect APK
+        run: |
+          mkdir out
+          cp android/controller/build/outputs/apk/debug/controller-debug.apk out/Brawlbox-Controller.apk
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Brawlbox-Controller
+          path: out/
+
+      - name: Publish to the "latest" release (fixed download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create latest out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Latest controller app" --notes "Built from ${GITHUB_SHA::7}"

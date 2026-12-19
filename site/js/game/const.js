@@ -1,0 +1,58 @@
+// Shared constants. Everything in js/game/ is DOM-free, so it also runs in Node (tools/sim.mjs).
+
+export const T = 10;            // tile size in pixels
+export const W = 48;            // level width in tiles
+export const H = 25;            // level height in tiles
+export const VW = W * T;        // 480: game view width (pixels)
+export const LH = H * T;        // 250: level area height
+export const HUD_H = 20;        // HUD strip under the level
+export const VH = LH + HUD_H;   // 270: full canvas height (x4 = 1080p)
+export const STEP = 1 / 60;     // fixed simulation step
+export const MAX_PLAYERS = 8;
+
+export const COLORS = [
+  { name: 'Red',    main: '#e8484f', dark: '#8c1f33', light: '#ffa293' },
+  { name: 'Blue',   main: '#3f8cf0', dark: '#1d3f8c', light: '#a3ccff' },
+  { name: 'Green',  main: '#4fcf5a', dark: '#1d6b36', light: '#b4f2a6' },
+  { name: 'Yellow', main: '#f5c33b', dark: '#8c5a12', light: '#fff09a' },
+  { name: 'Purple', main: '#a565f0', dark: '#4d2391', light: '#dabaff' },
+  { name: 'Orange', main: '#f0823a', dark: '#8c3a12', light: '#ffc396' },
+  { name: 'Cyan',   main: '#34d4cc', dark: '#11666b', light: '#acfff6' },
+  { name: 'Pink',   main: '#f067b4', dark: '#8c1f62', light: '#ffbadf' },
+];
+
+// Buttons, in the order the controller sends them
+export const BTN = ['jump', 'attack', 'heavy', 'dash', 'item'];
+
+// Movement and combat tuning. Pixels and seconds.
+export const PHYS = {
+  gravity: 980,
+  maxFall: 320,
+  fastFall: 470,
+  run: 118,
+  accelGround: 1500, decelGround: 1900,
+  accelAir: 950, decelAir: 420,
+  iceAccel: 260, iceDecel: 110,
+  jumpV: 300,          // ~5 tiles
+  djumpV: 265,         // +~3.5 tiles
+  airJumps: 1,
+  jumpCut: 0.45,       // releasing jump early cuts upward speed
+  coyote: 0.09,        // can still jump this long after leaving a ledge
+  buffer: 0.11,        // jump pressed this early before landing still counts
+  wallSlide: 60,
+  wallJumpVX: 170, wallJumpVY: 275, wallLock: 0.13,
+  dashV: 295, dashT: 0.13, dashCD: 0.3, dashInvuln: 0.09,
+  pogoV: 270,
+  springV: 480,
+  bounceMin: 330,
+  conveyor: 55,
+  glideFall: 42,
+  // Knockback
+  koSpeed: 360,        // slamming into a surface faster than this while launched = KO
+  techMul: 1.35,       // a tech survives impacts up to koSpeed * techMul
+  launchGrav: 0.5,     // gravity multiplier while launched
+  launchDecay: 250,    // launch speed lost per second (horizontal)
+  tumbleMin: 230,      // launches faster than this tumble
+  respawnT: 1.6,
+  respawnInvuln: 2,
+};
