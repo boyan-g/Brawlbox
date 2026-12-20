@@ -71,6 +71,7 @@ export const TUNING = [
   { group: 'Combat', key: 'hitstopMul', label: 'Hit freeze', min: 0, max: 3, step: 0.05, unit: '×', help: 'The short freeze on impact', ...direct('hitstopMul') },
   { group: 'Combat', key: 'techWindow', label: 'Tech window', min: 0, max: 0.6, step: 0.01, unit: 's', help: 'How early before impact a tech press counts', ...direct('techWindow') },
   { group: 'Combat', key: 'techMul', label: 'Tech save limit', min: 1, max: 2.5, step: 0.05, unit: '× KO', help: 'Teching saves you up to this many times the KO speed', ...direct('techMul') },
+  { group: 'Combat', key: 'hpRange', label: 'Health bar empty at', min: 50, max: 500, step: 5, unit: '%', help: 'Damage % where the health bars and faces hit empty. KOs usually happen around 120-190%', ...direct('hpRange') },
   { group: 'Combat', key: 'respawnInvuln', label: 'Respawn invincibility', min: 0, max: 5, step: 0.1, unit: 's', ...direct('respawnInvuln') },
 
   // ---- match

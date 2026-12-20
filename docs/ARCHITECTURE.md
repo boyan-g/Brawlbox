@@ -16,6 +16,8 @@ site/js/render.js        pixel renderer: themes, tiles, fighters, weapons, effec
 site/js/sprites.js       pixel-art sprites as text (weapons, items)
 site/js/sfx.js           synthesized sound effects (no audio files)
 site/js/tuner.js         tuning panel UI (sliders, presets, hitbox view)
+site/js/hud.js           bottom HUD: pixel cards, Doom-style faces, bitmap digits (names are HTML in a pixel font)
+site/fonts/              Press Start 2P pixel font (SIL Open Font License), Latin and Cyrillic
 
 site/js/game/            the game itself; no browser APIs, so it also runs in Node
   const.js               sizes, colours, all movement and knockback tuning (PHYS)
@@ -74,6 +76,14 @@ Ground attacks don't stop you dead. When one starts you keep `attackKeep` of you
 When the hitbox comes out, `lunge` (per move in `moves.js`, scaled by `lungeMul`) pushes you forward, but only
 if you weren't already moving forward faster. Shooting uses `walk: 0.7`, so you can walk while you fire.
 All four are sliders in the tuning panel's **Attacks** section.
+
+## The HUD
+
+`hud.js` draws over the bottom 26 pixels of the canvas, which only ever show the level's outer wall.
+`drawFace()` builds each 20×20 face from parts (hood, eyes, brows, mouth, bruises), so a new expression is a new
+entry in `EXPR`. `FaceState.current()` picks the expression from what the fighter is doing, and `Hud.onEvent()`
+reacts to world events (hits, KOs, pickups). Bruise level 0–4 and the health bars come from
+`1 − damage% / PHYS.hpRange`.
 
 ## Knockback
 

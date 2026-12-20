@@ -317,12 +317,13 @@ export class Renderer {
     this.trails = new Map();
     this.flashT = 0; this.time = 0;
     this.debug = { hitboxes: false };
+    this.hpShow = new Map();
   }
   flash(t = 0.08) { this.flashT = t; }
 
   rebuild(W) {
     const L = W.level, P = THEME_PAL[L.theme] || THEME_PAL.temple;
-    if (this.world !== W) { drawBackground(this.bg, L, P); this.world = W; this.trails.clear(); }
+    if (this.world !== W) { drawBackground(this.bg, L, P); this.world = W; this.trails.clear(); this.hpShow.clear(); }
     const c = this.stat.getContext('2d');
     c.clearRect(0, 0, VW, LH);
     c.drawImage(this.bg, 0, 0);
@@ -351,12 +352,11 @@ export class Renderer {
     for (const it of W.items) this.drawItem(c, it, t);
     for (const f of W.fighters) this.drawTrail(c, f);
     for (const f of W.fighters) if (!f.dead) this.drawFighter(c, f, W, t);
+    this.drawBars(c, W, dt);
     for (const p of W.projectiles) this.drawProjectile(c, p, t);
     this.drawParticles(c, W);
     if (this.debug.hitboxes) this.drawHitboxes(c, W);
     c.restore();
-    // HUD strip background
-    rect(c, 0, LH, VW, VH - LH, '#0d0b14'); rect(c, 0, LH, VW, 1, '#2a2638');
     if (this.flashT > 0) { this.flashT -= dt; c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(0, 0, VW, LH); }
   }
 
@@ -599,12 +599,29 @@ export class Renderer {
     } else ctx.drawImage(fc, -O[0], -O[1]);
     ctx.restore();
 
-    // marker above the head
-    const my = f.gdir > 0 ? Math.round(f.y - 6) : Math.round(f.y + f.h + 4);
-    const mx = Math.round(f.cx);
-    rect(ctx, mx - 2, my, 5, 1, col.main); rect(ctx, mx - 1, my + (f.gdir > 0 ? 1 : -1), 3, 1, col.main); rect(ctx, mx, my + (f.gdir > 0 ? 2 : -2), 1, 1, col.main);
-    // charge meter
-    if (f.state === 'charge') { const k = Math.min(1, f.chargeT / 0.9); rect(ctx, mx - 5, my - 3, 11, 2, INK); rect(ctx, mx - 5, my - 3, Math.round(11 * k), 2, k >= 1 ? '#ffffff' : '#ffb347'); }
+  }
+
+  // Health bar over each fighter: green = health left, red underneath, white = damage just taken (drains away)
+  drawBars(c, W, dt) {
+    for (const f of W.fighters) {
+      if (f.dead) { this.hpShow.delete(f.id); continue; }
+      const hp = Math.max(0, Math.min(1, 1 - f.pct / Math.max(1, PHYS.hpRange)));
+      let shown = this.hpShow.has(f.id) ? this.hpShow.get(f.id) : hp;
+      shown = hp >= shown ? hp : Math.max(hp, shown - dt * 0.5);
+      this.hpShow.set(f.id, shown);
+      const bw = 12, bx = Math.round(f.cx - bw / 2);
+      const by = f.gdir > 0 ? Math.round(f.y - 5) : Math.round(f.y + f.h + 3);
+      rect(c, bx - 1, by - 1, bw + 2, 4, INK);
+      rect(c, bx, by, bw, 2, '#c4282e');
+      if (shown > hp) rect(c, bx, by, Math.round(bw * shown), 2, '#ffffff');
+      const gw = Math.round(bw * hp);
+      if (gw > 0) { rect(c, bx, by, gw, 1, '#7dff6e'); rect(c, bx, by + 1, gw, 1, '#36c43c'); }
+      // charge meter above the bar
+      if (f.state === 'charge') {
+        const k = Math.min(1, f.chargeT / 0.9), my = f.gdir > 0 ? by - 4 : by + 4;
+        rect(c, bx - 1, my, bw + 2, 2, INK); rect(c, bx - 1, my, Math.round((bw + 2) * k), 2, k >= 1 ? '#ffffff' : '#ffb347');
+      }
+    }
   }
 }
 

@@ -11,6 +11,7 @@ import { Sfx } from './sfx.js';
 import { HostNet, newRoomCode } from './net.js';
 import { InputState, KeyboardInput, GamepadInputs } from './input.js';
 import { initTuner } from './tuner.js';
+import { Hud } from './hud.js';
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -268,38 +269,13 @@ export function startHost({ local, base }) {
     $('#btnStart').disabled = S.players.length < 2;
   }
 
-  // ---- HUD
-  let hudCards = [];
+  // ---- HUD (pixel cards with faces, drawn by hud.js)
+  const hud = new Hud($('#hud'));
   function buildHud() {
-    const hud = $('#hud');
-    const list = S.players.filter(p => !p.waiting);
-    hud.innerHTML = list.map(p => `
-      <div class="card" data-fid="${p.fid}" style="--c:${COLORS[p.color].main};--cd:${COLORS[p.color].dark}">
-        <div class="nm">${esc(p.name)}${p.kind === 'bot' ? ` <i>${BOT_LEVELS[S.settings.cpu].name}</i>` : ''}${leader() === p ? ' <i class="lead">★</i>' : ''}</div>
-        <div class="pc"><b>0</b><small>%</small></div>
-        <div class="st"></div>
-        <div class="wp"></div>
-      </div>`).join('');
-    hudCards = [...hud.querySelectorAll('.card')].map(el => ({ el, fid: +el.dataset.fid, pc: el.querySelector('.pc b'), st: el.querySelector('.st'), wp: el.querySelector('.wp'), last: '' }));
-  }
-  function updateHud() {
-    const W = S.world;
-    for (const c of hudCards) {
-      const f = W.get(c.fid), p = fidMap.get(c.fid);
-      if (!f || !p) continue;
-      const pct = Math.round(f.pct);
-      const stocks = W.mode === 'match' ? '●'.repeat(Math.max(0, f.stocks)) : '∞';
-      const wp = f.weapon ? ITEMS[f.weapon.type].name + (ITEMS[f.weapon.type].kind === 'ranged' && f.weapon.type !== 'boomerang' ? ' ×' + f.weapon.ammo : '') : f.feather > 0 ? 'Feather' : '';
-      const key = pct + '|' + stocks + '|' + wp + '|' + f.dead + '|' + p.online;
-      if (key === c.last) continue;
-      c.last = key;
-      c.pc.textContent = f.dead && W.mode === 'match' && f.stocks <= 0 ? '—' : pct;
-      const heat = Math.min(1, pct / 180);
-      c.pc.style.color = `rgb(255, ${Math.round(255 - heat * 200)}, ${Math.round(255 - heat * 230)})`;
-      c.st.textContent = stocks; c.wp.textContent = wp;
-      c.el.classList.toggle('out', W.mode === 'match' && f.stocks <= 0 && f.dead);
-      c.el.classList.toggle('offline', p.kind === 'pad' && !p.online);
-    }
+    const l = leader();
+    hud.setCards(S.players.filter(p => !p.waiting).map(p => ({
+      fid: p.fid, name: p.name, bot: p.kind === 'bot' ? S.settings.cpu : null, leader: l === p, online: p.kind !== 'pad' || p.online,
+    })));
   }
 
   // ---- phone status
@@ -318,6 +294,7 @@ export function startHost({ local, base }) {
   // ---- events from the world: sound, haptics, text
   const SIMPLE = ['jump', 'djump', 'walljump', 'land', 'dash', 'spring', 'boing', 'pickup', 'shoot', 'throw', 'boom', 'break', 'chip', 'crumble', 'spike', 'tech', 'pogo', 'bump', 'portal', 'flip', 'shock', 'reflect', 'spawn'];
   function onWorldEvent(e) {
+    hud.onEvent(e, S.world);
     if (SIMPLE.includes(e.type)) sfx.play(e.type);
     switch (e.type) {
       case 'swing': if (!e.fire) sfx.play(e.heavy ? 'heavy' : 'swing'); break;
@@ -394,7 +371,7 @@ export function startHost({ local, base }) {
       if (steps >= 5) acc = 0;
     }
     renderer.draw(S.world, realDt);
-    hudT -= realDt; if (hudT <= 0) { hudT = 0.1; updateHud(); }
+    hud.draw(renderer.ctx, S.world, realDt);
     stT -= realDt; if (stT <= 0) { stT = 0.25; broadcastStatus(); }
     chkT -= realDt; if (chkT <= 0) { chkT = 1; checkPlayers(); }
   }

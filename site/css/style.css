@@ -1,3 +1,9 @@
+/* Press Start 2P (SIL Open Font License, see fonts/PressStart2P-OFL.txt) */
+@font-face { font-family: 'Press Start 2P'; font-display: swap; src: url(../fonts/press-start-2p-cyrillic-ext-400-normal.woff2) format('woff2'); unicode-range: U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F; }
+@font-face { font-family: 'Press Start 2P'; font-display: swap; src: url(../fonts/press-start-2p-cyrillic-400-normal.woff2) format('woff2'); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: 'Press Start 2P'; font-display: swap; src: url(../fonts/press-start-2p-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: 'Press Start 2P'; font-display: swap; src: url(../fonts/press-start-2p-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+
 :root {
   --bg: #120f1c; --panel: rgba(12, 10, 22, 0.86); --line: #3a3450; --txt: #f4f1ff; --muted: #a59fbd;
   --accent: #f5c33b; --ok: #6be07a; --pc: #f5c33b; --pcd: #8c5a12;
@@ -32,25 +38,12 @@ body.hosting { overflow: hidden; background: #000; }
 #host { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
 #stage { position: relative; --px: 4px; overflow: hidden; }
 #game { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
-#hud {
-  position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--px) * 20);
-  display: flex; gap: calc(var(--px) * 2); padding: calc(var(--px) * 1.5) calc(var(--px) * 3); justify-content: center;
+#hud { position: absolute; inset: 0; pointer-events: none; }
+.hn {
+  position: absolute; font-family: 'Press Start 2P', var(--font); font-size: calc(var(--px) * 4); line-height: 1;
+  color: #fff; white-space: nowrap; overflow: hidden; text-overflow: clip;
+  text-shadow: calc(var(--px) * 0.5) calc(var(--px) * 0.5) 0 #14121c;
 }
-.card {
-  flex: 1; max-width: calc(var(--px) * 58); position: relative;
-  display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr 1fr 1fr; align-items: center;
-  background: linear-gradient(90deg, var(--cd), #15121f 75%); border-left: calc(var(--px) * 1.5) solid var(--c);
-  border-radius: calc(var(--px) * 1.5); padding: 0 calc(var(--px) * 2); line-height: 1; overflow: hidden;
-}
-.card .nm { grid-column: 1; grid-row: 1; font-size: calc(var(--px) * 4.6); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card .nm i { font-style: normal; color: var(--muted); font-size: 0.8em; }
-.card .nm i.lead { color: var(--accent); }
-.card .st { grid-column: 1; grid-row: 2; font-size: calc(var(--px) * 4.2); color: var(--c); letter-spacing: calc(var(--px) * 0.4); }
-.card .wp { grid-column: 1; grid-row: 3; font-size: calc(var(--px) * 3.6); color: #ffe7a3; }
-.card .pc { grid-column: 2; grid-row: 1 / span 3; font-weight: 900; font-size: calc(var(--px) * 11); text-shadow: calc(var(--px)*0.7) calc(var(--px)*0.7) 0 #000; }
-.card .pc small { font-size: 0.45em; }
-.card.out { opacity: 0.35; filter: grayscale(1); }
-.card.offline::after { content: 'offline'; position: absolute; right: calc(var(--px) * 2); top: calc(var(--px) * 1); font-size: calc(var(--px) * 3); color: #ff8f8f; }
 
 #lobby { position: absolute; inset: 0; pointer-events: none; }
 #lobby .panel {
@@ -82,22 +75,22 @@ body.hosting { overflow: hidden; background: #000; }
 #lobby.mini .panel.opts { display: none; }
 #lobby.mini .panel.join { transform: scale(0.55); transform-origin: top left; opacity: 0.85; }
 
-#joinCorner { position: absolute; right: calc(var(--px) * 12); top: calc(var(--px) * 1); font-size: calc(var(--px) * 3.5); color: rgba(255,255,255,0.6); }
+#joinCorner { position: absolute; right: calc(var(--px) * 12); top: calc(var(--px) * 3); font-family: 'Press Start 2P', var(--font); font-size: calc(var(--px) * 3); color: rgba(255,255,255,0.7); text-shadow: calc(var(--px) * 0.5) calc(var(--px) * 0.5) 0 #14121c; }
 
 #soundHint { position: absolute; left: 50%; top: calc(var(--px) * 3); transform: translateX(-50%); font-size: calc(var(--px) * 3.6); background: rgba(0,0,0,0.6); padding: calc(var(--px)*1) calc(var(--px)*3); border-radius: calc(var(--px)*2); color: #ffe7a3; pointer-events: none; }
 #banner {
-  position: absolute; left: 0; right: 0; top: 36%; text-align: center; font-weight: 900; pointer-events: none;
-  font-size: calc(var(--px) * 34); color: #fff; letter-spacing: calc(var(--px) * 2);
+  position: absolute; left: 0; right: 0; top: 36%; text-align: center; font-weight: 400; pointer-events: none;
+  font-family: 'Press Start 2P', var(--font); font-size: calc(var(--px) * 24); color: #fff; letter-spacing: calc(var(--px) * 2);
   text-shadow: calc(var(--px)*2) calc(var(--px)*2) 0 #e8484f, calc(var(--px)*4) calc(var(--px)*4) 0 #000;
 }
 #banner.anim { animation: bannerPop 0.5s cubic-bezier(.2,1.6,.4,1); }
 @keyframes bannerPop { from { transform: scale(2.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 .pop {
-  position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-weight: 900; white-space: nowrap;
-  font-size: calc(var(--px) * 7); text-shadow: calc(var(--px)*0.8) calc(var(--px)*0.8) 0 #000; animation: popUp 1s ease-out forwards;
+  position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-weight: 400; white-space: nowrap;
+  font-family: 'Press Start 2P', var(--font); font-size: calc(var(--px) * 6); text-shadow: calc(var(--px)*0.8) calc(var(--px)*0.8) 0 #000; animation: popUp 1s ease-out forwards;
 }
-.pop.big { font-size: calc(var(--px) * 13); }
+.pop.big { font-size: calc(var(--px) * 10); }
 @keyframes popUp { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -160%) scale(1); } }
 
 #results { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); }

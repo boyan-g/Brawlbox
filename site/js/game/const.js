@@ -64,6 +64,7 @@ export const PHYS = {
   attackFriction: 700,  // braking during ground attacks (was a hard stop); lower = longer slides
   attackWalk: 0.35,     // share of run speed you can steer with while attacking on the ground
   lungeMul: 1,          // scales every attack's forward step
+  hpRange: 180,         // damage % at which the health bar (and the HUD face) is empty
   // Match
   gameSpeed: 1,
   itemRate: 1,         // item spawn frequency multiplier (0 = none)
