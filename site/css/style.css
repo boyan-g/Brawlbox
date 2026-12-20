@@ -119,6 +119,7 @@ body.padmode { overflow: hidden; touch-action: none; user-select: none; -webkit-
   background: linear-gradient(180deg, var(--pcd), transparent); font-weight: 800; z-index: 3;
 }
 .topbar .chip { background: var(--pc); color: #111; border-radius: 4px; padding: 2px 8px; font-size: 12px; }
+#padFace { width: 36px; height: 36px; image-rendering: pixelated; background: #0d0b14; border: 2px solid var(--pc); border-radius: 4px; flex: none; }
 .topbar #padPct { font-size: 22px; }
 .topbar #padStocks { color: var(--pc); letter-spacing: 2px; }
 .topbar #padWeapon { color: #ffe7a3; font-size: 13px; }
@@ -196,3 +197,4 @@ body.padmode { overflow: hidden; touch-action: none; user-select: none; -webkit-
 .tn-row.changed .tn-reset { visibility: visible; }
 .tn-slider { width: 100%; margin: 4px 0 0; accent-color: var(--accent); }
 .tn-help { color: var(--muted); font-size: 10.5px; margin-top: 1px; }
+#resRows .cn { color: var(--muted); font-size: 0.8em; margin-left: 0.4em; }

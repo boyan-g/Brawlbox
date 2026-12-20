@@ -12,6 +12,7 @@ import { HostNet, newRoomCode } from './net.js';
 import { InputState, KeyboardInput, GamepadInputs } from './input.js';
 import { initTuner } from './tuner.js';
 import { Hud } from './hud.js';
+import { CHAR_IDS, charName, loadCharacters } from './chars.js';
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -58,9 +59,18 @@ export function startHost({ local, base }) {
   $('#joinCorner').textContent = 'Join: ' + code;
 
   // ---- players
+  loadCharacters();
   const freeColor = () => { for (let i = 0; i < COLORS.length; i++) if (!S.players.some(p => p.color === i)) return i; return 0; };
+  // a random character nobody else is playing (any character once all 20 are taken)
+  function randomChar(p) {
+    const used = new Set(S.players.filter(q => q !== p).map(q => q.char));
+    if (p && p.char) used.add(p.char);
+    let pool = CHAR_IDS.filter(c => !used.has(c));
+    if (!pool.length) pool = CHAR_IDS.filter(c => !p || c !== p.char);
+    return pool[Math.floor(Math.random() * pool.length)] || CHAR_IDS[0];
+  }
   function addPlayer(p) {
-    p.fid = S.nextFid++; p.color = freeColor(); p.online = true; p.lastSeen = performance.now();
+    p.fid = S.nextFid++; p.color = freeColor(); p.char = randomChar(p); p.online = true; p.lastSeen = performance.now();
     p.waiting = S.phase !== 'lobby';
     S.players.push(p); fidMap.set(p.fid, p);
     if (!p.waiting) addToWorld(p);
@@ -78,6 +88,7 @@ export function startHost({ local, base }) {
   function addToWorld(p) {
     const slot = S.players.filter(q => !q.waiting).indexOf(p);
     S.world.addFighter(p.fid, p.color, p.name, Math.max(0, slot));
+    const f = S.world.get(p.fid); if (f) f.char = p.char;
     if (p.kind === 'bot') p.bot = new Bot(p.fid, S.settings.cpu);
   }
   const leader = () => S.players.find(p => p.kind === 'pad' && p.online) || null;
@@ -111,7 +122,7 @@ export function startHost({ local, base }) {
       p.cid = cid; p.online = true; p.lastSeen = now; p.name = cleanName(m.name); p.input.resync = true;
       cidMap.set(cid, p);
       const f = S.world && S.world.get(p.fid); if (f) f.name = p.name;
-      net.send(cid, { t: 'welcome', color: p.color, fid: p.fid });
+      net.send(cid, { t: 'welcome', color: p.color, fid: p.fid, char: p.char, charName: charName(p.char) });
       sendStatus(p); buildHud(); updateLobby();
       return;
     }
@@ -134,7 +145,13 @@ export function startHost({ local, base }) {
         if (!S.players.some(q => q !== p && q.color === ci)) { p.color = ci; break; }
       }
       const f = S.world.get(p.fid); if (f) f.color = p.color;
-      net.send(p.cid, { t: 'welcome', color: p.color, fid: p.fid });
+      net.send(p.cid, { t: 'welcome', color: p.color, fid: p.fid, char: p.char, charName: charName(p.char) });
+      buildHud();
+    } else if (c === 'char' && S.phase === 'lobby') {
+      p.char = randomChar(p);
+      const f = S.world.get(p.fid); if (f) f.char = p.char;
+      net.send(p.cid, { t: 'welcome', color: p.color, fid: p.fid, char: p.char, charName: charName(p.char) });
+      sfx.play('pickup');
       buildHud();
     } else if (c === 'leave') removePlayer(p);
   }
@@ -225,7 +242,7 @@ export function startHost({ local, base }) {
     for (const id of [...S.eliminated].reverse()) { const f = W.get(id); if (f && f !== winner && !order.includes(f)) order.push(f); }
     for (const f of W.fighters) if (!order.includes(f)) order.push(f);
     $('#winnerTxt').innerHTML = winner ? `<span style="color:${COLORS[winner.color].main}">${esc(winner.name)}</span> wins!` : 'Draw!';
-    $('#resRows').innerHTML = order.map((f, i) => `<tr><td>${i + 1}</td><td><span class="dot" style="background:${COLORS[f.color].main}"></span>${esc(f.name)}</td><td>${f.kos}</td><td>${f.falls}</td><td>${f.dmgDealt}%</td></tr>`).join('');
+    $('#resRows').innerHTML = order.map((f, i) => `<tr><td>${i + 1}</td><td><span class="dot" style="background:${COLORS[f.color].main}"></span>${esc(f.name)} <span class="cn">${esc(charName(f.char))}</span></td><td>${f.kos}</td><td>${f.falls}</td><td>${f.dmgDealt}%</td></tr>`).join('');
     $('#results').classList.remove('hidden');
     hideBanner();
     broadcastStatus();
@@ -281,7 +298,7 @@ export function startHost({ local, base }) {
   function buildHud() {
     const l = leader();
     hud.setCards(S.players.filter(p => !p.waiting).map(p => ({
-      fid: p.fid, name: p.name, bot: p.kind === 'bot' ? S.settings.cpu : null, leader: l === p, online: p.kind !== 'pad' || p.online,
+      fid: p.fid, name: p.name, char: p.char, bot: p.kind === 'bot' ? S.settings.cpu : null, leader: l === p, online: p.kind !== 'pad' || p.online,
     })));
   }
 
@@ -289,7 +306,7 @@ export function startHost({ local, base }) {
   function statusFor(p) {
     const f = S.world && S.world.get(p.fid);
     return {
-      t: 'st', phase: S.phase, leader: leader() === p, color: p.color, name: p.name, waiting: !!p.waiting,
+      t: 'st', phase: S.phase, leader: leader() === p, color: p.color, name: p.name, waiting: !!p.waiting, char: p.char, charName: charName(p.char),
       pct: f ? Math.round(f.pct) : 0, stocks: f ? (S.world.mode === 'match' ? f.stocks : -1) : 0,
       dead: f ? f.dead : false, w: f && f.weapon ? ITEMS[f.weapon.type].name : '', level: S.level ? S.level.name : '',
     };
@@ -337,7 +354,7 @@ export function startHost({ local, base }) {
     const el = document.createElement('div');
     el.className = 'pop' + (big ? ' big' : '');
     el.textContent = txt;
-    el.style.left = (x / renderer.cv.width * 100) + '%'; el.style.top = (y / renderer.cv.height * 100) + '%'; el.style.color = color;
+    el.style.left = (x / renderer.width * 100) + '%'; el.style.top = (y / renderer.height * 100) + '%'; el.style.color = color;
     el.style.animationDuration = life + 's';
     $('#stage').appendChild(el);
     setTimeout(() => el.remove(), life * 1000);
@@ -379,7 +396,7 @@ export function startHost({ local, base }) {
       if (steps >= 5) acc = 0;
     }
     renderer.draw(S.world, realDt);
-    if (renderer.cv.width !== layoutW) layout();     // arena size changed
+    if (renderer.width !== layoutW) layout();     // arena size changed
     hud.draw(renderer.ctx, S.world, realDt);
     stT -= realDt; if (stT <= 0) { stT = 0.25; broadcastStatus(); }
     chkT -= realDt; if (chkT <= 0) { chkT = 1; checkPlayers(); }
@@ -410,7 +427,7 @@ export function startHost({ local, base }) {
     const stage = $('#stage');
     stage.style.width = Math.floor(480 * s) + 'px'; stage.style.height = Math.floor(270 * s) + 'px';
     stage.style.setProperty('--px', s + 'px');
-    layoutW = renderer.cv.width;
+    layoutW = renderer.width;
     stage.style.setProperty('--gpx', (s * 480 / layoutW) + 'px');
   }
   addEventListener('resize', layout); layout();

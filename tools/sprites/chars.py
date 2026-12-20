@@ -148,6 +148,8 @@ def robe(color, trim=None, trim_w=1, trim_len=None, top=3.0, back=3.5, front=4.0
             for x in range(int(round(lo)), int(round(hi)) + 1):
                 if (x, y) in cv.px:
                     cv.put(x, y, hc)
+    draw.spec = dict(type='robe', color=color, trim=trim, trimW=trim_w, trimLen=trim_len, top=top, back=back,
+                     front=front, pad=pad, drop=drop, hem=hem)
     return draw
 
 
@@ -164,6 +166,7 @@ def scarf(color, at, length=6.0, width=0.8):
         else:
             pts = [(x0, y0), (x0 - 1.5, y0 + length * 0.5), (x0 - 2.5 - wave * 0.5, y0 + length)]
         cv.stroke(pts, lambda s_, tot: (width, col))
+    draw.spec = dict(type='scarf', color=color, at=list(at), length=length, width=width)
     return draw
 
 
@@ -182,10 +185,12 @@ def tail(color, at, width=0.8):
         else:
             pts = [(x0, y0), (x0 - 3, y0 + 3), (x0 - 6.5, y0 + 3.5 + sw * 0.5), (x0 - 9, y0 + 1 + sw), (x0 - 9.5, y0 - 2.5 + sw)]
         cv.stroke(pts, lambda s_, tot: (width * (1 - 0.45 * s_ / max(tot, 1)), col))
+    draw.spec = dict(type='tail', color=color, at=list(at), width=width)
     return draw
 
 
 carchi_robe = robe('#cbdbfc', trim='#fbf236')
+carchi_cape.spec = dict(type='cape', color='#e03434', inner='#a0222c')
 
 
 CARCHI = dict(
@@ -652,3 +657,8 @@ CHARS = {'gopnik': GOPNIK, 'furi': FURI, 'ninjinja': NINJINJA, 'carchi': CARCHI,
          'gushti': GUSHTI, 'ivan': IVAN, 'kon': KON, 'maistora': MAISTORA,
          'marin3': MARIN, 'mister': MISTER, 'terorqga': TERORQGA, 'turtleboi': TURTLEBOI, 'uruspiq': URUSPIQ,
          'asd': ASD, 'berus': BERUS, 'shadow': SHADOW}
+
+NAMES = {'gopnik': 'Gopnik', 'furi': 'Furi', 'ninjinja': 'Ninjinja', 'carchi': 'Carchi', 'baba': 'Baba', 'baqn': 'Baqn',
+         'darvenqk': 'Darvenqk', 'demo': 'Demo', 'gushti': 'Gushti', 'ivan': 'Ivan', 'kon': 'Kon', 'maistora': 'Maistora',
+         'marin3': 'Marin', 'mister': 'Mister', 'terorqga': 'Terorqga', 'turtleboi': 'Turtleboi', 'uruspiq': 'Uruspiq',
+         'asd': 'Asd', 'berus': 'Berus', 'shadow': 'Shadow'}

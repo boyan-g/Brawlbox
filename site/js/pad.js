@@ -2,6 +2,8 @@
 
 import { PadNet } from './net.js';
 import { COLORS, BTN } from './game/const.js';
+import { charName } from './chars.js';
+import { drawPortrait } from './faces.js';
 
 const $ = (s) => document.querySelector(s);
 const APP = window.BrawlApp || null;            // inside the Android controller app
@@ -50,13 +52,13 @@ export function startPad({ code, local }) {
 
   function onMsg(m) {
     if (!m || typeof m !== 'object' || leaving) return;
-    if (m.t === 'welcome') setColor(m.color);
+    if (m.t === 'welcome') { setColor(m.color); setChar(m.char, m.charName); }
     else if (m.t === 'who') net.send({ t: 'hello', pid, name: store.get('name', 'Player'), app: !!APP });
     else if (m.t === 'full') { $('#padStatus').textContent = 'The room is full (8 players).'; $('#padStatus').classList.remove('hidden'); }
     else if (m.t === 'buzz') vibrate(m.p);
     else if (m.t === 'st') {
       phase = m.phase; leader = m.leader;
-      setColor(m.color);
+      setColor(m.color); setChar(m.char, m.charName, m);
       $('#padPct').textContent = m.waiting ? '' : (m.pct + '%');
       const heat = Math.min(1, m.pct / 180);
       $('#padPct').style.color = `rgb(255, ${Math.round(255 - heat * 200)}, ${Math.round(255 - heat * 230)})`;
@@ -72,14 +74,38 @@ export function startPad({ code, local }) {
       $('#padInfo').textContent = info;
       $('#menuNewLevel').classList.toggle('hidden', !(leader && phase === 'lobby'));
       $('#menuColor').classList.toggle('hidden', phase !== 'lobby');
+      $('#menuChar').classList.toggle('hidden', phase !== 'lobby');
     }
   }
   function setColor(ci) {
     const c = COLORS[ci] || COLORS[0];
     document.documentElement.style.setProperty('--pc', c.main);
     document.documentElement.style.setProperty('--pcd', c.dark);
-    $('#padChip').textContent = c.name;
   }
+  // your character: name on the chip, and its face from the big screen's HUD, looking around and reacting
+  let myChar = null, faceExpr = 'idle', faceT = 0, lastPct = 0, look = 0, lookT = 0, blinkT = 2;
+  function setChar(id, name, st) {
+    if (id && id !== myChar) { myChar = id; faceExpr = 'grin'; faceT = 0.8; }
+    if (id) $('#padChip').textContent = name || charName(id);
+    if (st) {
+      const level = st.waiting ? 0 : Math.min(4, Math.floor(st.pct / 180 * 5));
+      if (st.pct > lastPct) { faceExpr = 'pain'; faceT = 0.45; }
+      lastPct = st.pct; faceLevel = level;
+      faceDead = !!(st.dead && st.stocks === 0);
+    }
+  }
+  let faceLevel = 0, faceDead = false, fLast = performance.now();
+  (function faceLoop(now) {
+    requestAnimationFrame(faceLoop);
+    const dt = Math.min(0.1, (now - fLast) / 1000); fLast = now;
+    if (!myChar) return;
+    faceT -= dt; lookT -= dt; blinkT -= dt;
+    if (lookT <= 0) { look = [-1, 0, 0, 1][(Math.random() * 4) | 0]; lookT = 0.6 + Math.random() * 1.6; }
+    if (blinkT < -0.12) blinkT = 2 + Math.random() * 4;
+    const c = $('#padFace').getContext('2d');
+    c.fillStyle = '#0d0b14'; c.fillRect(0, 0, 20, 20);
+    drawPortrait(c, 0, 0, myChar, { expr: faceDead ? 'dead' : faceT > 0 ? faceExpr : 'idle', look, blink: blinkT < 0, level: faceLevel, t: now / 1000 });
+  })(performance.now());
 
   // ---- input
   let lastSent = '';
@@ -153,6 +179,7 @@ export function startPad({ code, local }) {
   $('#padMenu').addEventListener('click', () => $('#padSheet').classList.toggle('hidden'));
   $('#menuClose').addEventListener('click', () => $('#padSheet').classList.add('hidden'));
   $('#menuColor').addEventListener('click', () => { net && net.send({ t: 'cmd', c: 'color' }); });
+  $('#menuChar').addEventListener('click', () => { net && net.send({ t: 'cmd', c: 'char' }); });
   $('#menuNewLevel').addEventListener('click', () => { net && net.send({ t: 'cmd', c: 'newlevel' }); $('#padSheet').classList.add('hidden'); });
   $('#menuFull').addEventListener('click', () => { goFullscreen(); $('#padSheet').classList.add('hidden'); });
   $('#menuRename').addEventListener('click', () => {

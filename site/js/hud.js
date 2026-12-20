@@ -6,6 +6,7 @@ import { COLORS, PHYS } from './game/const.js';
 import { ITEMS } from './game/moves.js';
 import { spriteCanvas } from './sprites.js';
 import { THEME_PAL } from './render.js';
+import { drawPortrait, drawMini, hasPortrait } from './faces.js';
 
 // The HUD covers the bottom 26 px of the canvas: the 20 px strip plus the bottom of the level's outer wall.
 const HUD_H = 26;
@@ -218,7 +219,8 @@ export class Hud {
 
   draw(c, W, dt) {
     this.t += dt;
-    const VW = c.canvas.width, VH = c.canvas.height, HY = VH - HUD_H;
+    const k = c.getTransform ? c.getTransform().a || 1 : 1;   // the game canvas is drawn at 2x
+    const VW = Math.round(c.canvas.width / k), VH = Math.round(c.canvas.height / k), HY = VH - HUD_H;
     if (VW !== this.vw || VH !== this.vh) { this.vw = VW; this.vh = VH; this.setCards(this.cards); }   // arena size changed
     const P = THEME_PAL[W.level.theme] || THEME_PAL.temple;
     // strip
@@ -244,7 +246,8 @@ export class Hud {
     rect(c, r.x + 1, r.y + 1, 22, 22, col.main);
     rect(c, r.x + 2, r.y + 2, 20, 20, '#0d0b14');
     const expr = out ? 'dead' : face.current(f, W, card.online, health);
-    drawFace(c, r.x + 2, r.y + 2, colorIdx, { expr, look: face.look, blink: face.blink > 0, level: f ? levelOf(health) : 0, t: this.t + card.fid });
+    const fo = { expr, look: face.look, blink: face.blink > 0, level: f ? levelOf(health) : 0, t: this.t + card.fid * 1.7 };
+    if (!(card.char && hasPortrait(card.char) && drawPortrait(c, r.x + 2, r.y + 2, card.char, fo))) drawFace(c, r.x + 2, r.y + 2, colorIdx, fo);
     // damage %
     const tx = r.x + 25;
     if (f && !out) {
@@ -258,8 +261,9 @@ export class Hud {
     const ly = r.y + 17;
     if (W.mode === 'match' && f) {
       const n = Math.max(0, f.stocks), room = r.w - 27 - 14;
-      if (n * 5 - 1 <= room && n <= 4) for (let k = 0; k < n; k++) this.head(c, tx + k * 5, ly, col);
-      else if (n > 0) { this.head(c, tx, ly, col); text(c, MINI, 'x' + n, tx + 5, ly - 0, '#ffffff'); }
+      const life = (x) => { if (!(card.char && drawMini(c, x, ly, card.char))) this.head(c, x, ly, col); };
+      if (n * 5 - 1 <= room && n <= 4) for (let k = 0; k < n; k++) life(tx + k * 5);
+      else if (n > 0) { life(tx); text(c, MINI, 'x' + n, tx + 5, ly - 0, '#ffffff'); }
     } else glyph(c, MINI.inf, tx, ly - 1, '#cfc8e8');   // warm-up: endless lives
     // weapon (or feather) on the right of the lives row
     const wt = f && f.weapon ? f.weapon.type : f && f.feather > 0 ? 'feather' : null;

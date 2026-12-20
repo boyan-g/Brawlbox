@@ -105,6 +105,12 @@ settings for everyone, delete `site/settings.json` and push, or download with th
 Address options: `?host&bots=3` starts with 3 CPU fighters, `?host&level=frost-K7F2Q` loads a level by code
 (`?host&level=large-frost-K7F2Q` for a Large one).
 
+### Characters
+
+Players get a random character when they join; **⋯ → Random character** on the phone picks another one while
+you're in the lobby. The characters are drawn from `site/sprites/characters/rigs.json`. To change one, edit
+`tools/sprites/chars.py` and run `python3 tools/sprites/build.py` (needs Pillow), then push.
+
 ## 5. Test on your own computer
 
 You need any static file server. From this folder:

@@ -1,5 +1,7 @@
 // Pixel renderer for the host screen. Draws at the level's size plus the HUD strip
-// (480x270 for the Normal arena, bigger for Large/Huge), scaled up crisp by CSS.
+// (480x270 game pixels for the Normal arena, bigger for Large/Huge), scaled up crisp by CSS.
+// The canvas itself is twice that size: everything is drawn in game pixels through a 2x transform,
+// except the characters, whose sprite pixels are half a game pixel (see chars.js).
 // Static layer (background + tiles) is cached and rebuilt when tiles change.
 
 import { T, W as LW, VW, LH, VH, COLORS, PHYS } from './game/const.js';
@@ -8,6 +10,7 @@ import { makeRng } from './game/rng.js';
 import { ITEMS } from './game/moves.js';
 import { hurtBox } from './game/physics.js';
 import { spriteCanvas, drawSprite } from './sprites.js';
+import { rigFor, charFrame, mapPose, animPose, silhouette, AX, GY } from './chars.js';
 
 export const THEME_PAL = {
   temple: { sky: ['#1a1330', '#3b2646'], far: '#2b2140', far2: '#33284b', base: '#6c5c86', light: '#9d8cb5', dark: '#3d3152', top: '#6fb35a', top2: '#4b8a44', mortar: '#56496d', plank: '#a87a52', plankDark: '#6b4a32', accent: '#e8c35a', lava: ['#ff5a1f', '#ffb03a', '#ffe58a'] },
@@ -279,7 +282,7 @@ function drawStaticTile(c, L, x, y, id, P, W) {
 // ---------- fighter poses (facing right, origin at the feet, y up is negative)
 function basePose() { return { head: [0, -11], sh: [0, -8], hip: [0, -4], hF: [2, -5], hB: [-2, -5], fF: [2, 0], fB: [-2, 0], weapon: null }; }
 
-function poseFor(f, t) {
+export function poseFor(f, t) {
   const P = basePose();
   const wt = f.weapon ? f.weapon.type : null;
   const holdAngles = { sword: -1.1, spear: -1.3, hammer: -2.0, nunchaku: 1.2, bow: 0, blaster: 0, shuriken: 0, boomerang: -0.5, bombs: 0 };
@@ -332,6 +335,7 @@ function poseFor(f, t) {
         } else {
           const r = 5;
           Object.assign(P, { hF: [Math.round(Math.cos(ang) * r), Math.round(-8 + Math.sin(ang) * r)], fF: [3, 0], fB: [-3, 0] });
+          P.swingAng = ang;   // characters swing the arm around the shoulder
           if (d.pose === 'lowslash') Object.assign(P, { head: [0, -9], sh: [0, -6], hip: [0, -3] });
         }
         if (P.weapon) P.weapon.angle = ang;
@@ -368,8 +372,10 @@ function poseFor(f, t) {
 
 export class Renderer {
   constructor(canvas) {
-    this.cv = canvas; canvas.width = VW; canvas.height = VH;
+    this.k = 2;   // canvas pixels per game pixel
+    this.cv = canvas; canvas.width = VW * this.k; canvas.height = VH * this.k;
     this.ctx = canvas.getContext('2d');
+    this.cc = mk(112, 96); this.cs = mk(112, 96);   // a character + weapon at sprite resolution, and its outline
     this.bg = mk(VW, LH); this.stat = mk(VW, LH);
     this.fc = mk(64, 48); this.fs = mk(64, 48);
     this.world = null; this.version = -1; this.dyn = [];
@@ -381,14 +387,16 @@ export class Renderer {
     this.fx = []; this.slashed = new WeakMap();   // slash effects; attacks that already made one
   }
   flash(t = 0.08) { this.flashT = t; }
+  get width() { return this.vw; }            // in game pixels, HUD strip included
+  get height() { return this.lh + 20; }
 
   rebuild(W) {
     const L = W.level, P = THEME_PAL[L.theme] || THEME_PAL.temple;
     // a different arena size: resize the canvas (HUD strip stays 20 px under the level)
     const vw = L.w * T, lh = L.h * T;
-    if (vw !== this.vw || lh !== this.lh || this.cv.width !== vw || this.cv.height !== lh + 20) {
+    if (vw !== this.vw || lh !== this.lh || this.cv.width !== vw * this.k || this.cv.height !== (lh + 20) * this.k) {
       this.vw = vw; this.lh = lh;
-      this.cv.width = vw; this.cv.height = lh + 20;
+      this.cv.width = vw * this.k; this.cv.height = (lh + 20) * this.k;
       this.bg.width = this.stat.width = vw; this.bg.height = this.stat.height = lh;
       this.world = null;
     }
@@ -410,6 +418,8 @@ export class Renderer {
     this.time += dt;
     const c = this.ctx, L = W.level, P = THEME_PAL[L.theme] || THEME_PAL.temple, t = this.time;
     if (this.world !== W || this.version !== L.version) this.rebuild(W);
+    c.setTransform(this.k, 0, 0, this.k, 0, 0);
+    c.imageSmoothingEnabled = false;
     rect(c, 0, 0, this.vw, this.lh, '#000');
     c.save();
     if (W.shakeT > 0) c.translate(Math.round((Math.random() - 0.5) * W.shakeMag * 2), Math.round((Math.random() - 0.5) * W.shakeMag * 2));
@@ -681,6 +691,59 @@ export class Renderer {
 
   drawFighter(ctx, f, W, t) {
     if (f.invulnT > 0 && f.state !== 'stun' && f.dashT <= 0 && Math.floor(t * 12) % 2 === 0) return;
+    const rig = f.char ? rigFor(f.char) : null;
+    if (rig) this.drawCharacter(ctx, f, W, t, rig);
+    else this.drawNinja(ctx, f, W, t);
+  }
+
+  // A playable character: the game's pose (or the designed idle/run cycle) drawn by the rig at sprite
+  // resolution, with the weapon in the near hand, then outlined and placed like the ninja.
+  drawCharacter(ctx, f, W, t, rig) {
+    const P = poseFor(f, t);
+    const free = f.state !== 'attack' && f.state !== 'stun' && f.state !== 'charge' && !(f.dashT > 0) && f.grounded && !f.rot;
+    let pose = null;
+    if (free) pose = Math.abs(f.vx) > 20 ? animPose('run', f.animT) : animPose('idle', t + f.id * 0.37);
+    if (!pose) pose = mapPose(P, rig);
+    const fr = charFrame(f.char, pose);
+    if (!fr) return this.drawNinja(ctx, f, W, t);
+    // composite: frame + weapon + wings, anchor at (56, 70)
+    const cc = this.cc, x = cc.getContext('2d'), OX = 56 - AX, OY = 70 - GY;
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, cc.width, cc.height);
+    x.imageSmoothingEnabled = false;
+    x.drawImage(fr.canvas, OX, OY);
+    if (P.weapon || f.gliding) {
+      x.setTransform(2, 0, 0, 2, 0, 0);   // weapons and wings are drawn in game pixels
+      if (P.weapon) drawSprite(x, P.weapon.name, (fr.hand[0] + OX) / 2, (fr.hand[1] + OY) / 2, P.weapon.angle);
+      if (f.gliding) {
+        const sx = (fr.sh[0] + OX) / 2, sy = (fr.sh[1] + OY) / 2;
+        rect(x, sx - 7, sy - 2, 4, 1, '#ffffff'); rect(x, sx + 4, sy - 2, 4, 1, '#ffffff'); rect(x, sx - 6, sy - 1, 3, 1, '#bff3ff'); rect(x, sx + 4, sy - 1, 3, 1, '#bff3ff');
+      }
+      x.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    // outline colour: the character's own, or flashing when launched fast / charging
+    const fast = f.state === 'stun' && f.launched && Math.hypot(f.vx, f.vy) > PHYS.koSpeed;
+    let oc = rig.outline;
+    if (fast) oc = Math.floor(t * 20) % 2 ? '#ff3a30' : '#ffd24a';
+    else if (f.state === 'charge') oc = Math.floor(t * 16) % 2 ? '#fff3a0' : '#ffb347';
+    const sil = silhouette(cc, oc, this.cs);
+
+    ctx.save();
+    const r2 = (v) => Math.round(v * 2) / 2;
+    const feetY = f.gdir > 0 ? f.y + f.h : f.y;
+    ctx.translate(r2(f.cx), r2(feetY));
+    if (f.gdir < 0) ctx.scale(1, -1);
+    if (f.face < 0) ctx.scale(-1, 1);
+    const rot = f.rot || P.spin || 0;
+    if (rot) { ctx.translate(0, -7); ctx.rotate(rot); ctx.translate(0, 7); }
+    if (f.squash > 0.05) ctx.scale(1 + f.squash * 0.25, 1 - f.squash * 0.25);
+    for (const [dx, dy] of [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]]) ctx.drawImage(sil, -28 + dx, -35 + dy, 56, 48);
+    if (f.hurtFlash > 0 && Math.floor(t * 30) % 2) ctx.drawImage(silhouette(cc, '#ffffff', this.cs), -28, -35, 56, 48);
+    else ctx.drawImage(cc, -28, -35, 56, 48);
+    ctx.restore();
+  }
+
+  drawNinja(ctx, f, W, t) {
     const col = COLORS[f.color];
     const fc = this.fc, x = fc.getContext('2d');
     x.clearRect(0, 0, 64, 48);
@@ -757,7 +820,9 @@ export class Renderer {
       shown = hp >= shown ? hp : Math.max(hp, shown - dt * 0.5);
       this.hpShow.set(f.id, shown);
       const bw = 12, bx = Math.round(f.cx - bw / 2);
-      const by = f.gdir > 0 ? Math.round(f.y - 5) : Math.round(f.y + f.h + 3);
+      const rig = f.char ? rigFor(f.char) : null;
+      const over = rig ? Math.max(0, Math.ceil(rig.top / 2) - f.h) : 0;   // characters taller than the hitbox
+      const by = f.gdir > 0 ? Math.round(f.y - 5 - over) : Math.round(f.y + f.h + 3 + over);
       rect(c, bx, by, bw, 2, '#c4282e');
       if (shown > hp) rect(c, bx, by, Math.round(bw * shown), 2, '#ffffff');
       const gw = Math.round(bw * hp);

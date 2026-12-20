@@ -14,6 +14,7 @@ Needs Python 3 with Pillow (`pip install pillow`). Output goes to `site/sprites/
 | `<name>.png` | sprite sheet with a dark outline (reads well on busy backgrounds) |
 | `<name>_flat.png` | the same without the outline, closer to the original drawings |
 | `characters.json` | frame size, anchor, animations (row, frame count, fps, loop, hit frame), and per character the fist position in every frame |
+| `rigs.json` | the rigs themselves, which the game uses to draw the characters live in any pose (`site/js/chars.js`) |
 
 Sheet layout: one animation per row (idle 4 frames, run 6, attack 6), each frame 48×40 pixels. The anchor
 `[24, 40]` is the point between the feet on the ground. Characters face right; flip horizontally to face left.

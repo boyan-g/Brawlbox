@@ -12,12 +12,16 @@ site/js/host.js          big screen: lobby, QR code, players, match flow, result
 site/js/pad.js           phone controller: floating stick, 5 buttons, status bar, menu
 site/js/net.js           PeerJS (WebRTC) transport, and BroadcastChannel for ?local testing
 site/js/input.js         phone / keyboard / gamepad input -> one input format
-site/js/render.js        pixel renderer: themes, tiles, fighters, weapons, effects
+site/js/render.js        pixel renderer: themes, tiles, fighters, weapons, effects (canvas at 2x, see below)
+site/js/chars.js         the 20 playable characters: rig drawn live from sprites/characters/rigs.json
+site/js/faces.js         HUD close-ups: an animated 20x20 portrait per character, life icons
 site/js/sprites.js       pixel-art sprites as text (weapons, items)
 site/js/sfx.js           synthesized sound effects (no audio files)
 site/js/tuner.js         tuning panel UI (sliders, presets, hitbox view, site-wide settings.json)
 site/js/hud.js           bottom HUD: pixel cards, Doom-style faces, bitmap digits (names are HTML in a pixel font)
 site/fonts/              Press Start 2P pixel font (SIL Open Font License), Latin and Cyrillic
+site/sprites/characters/ sprite sheets, characters.json and rigs.json (all made by tools/sprites/build.py)
+tools/sprites/           the character generator and the original drawings (see its README)
 
 site/js/game/            the game itself; no browser APIs, so it also runs in Node
   const.js               sizes, colours, all movement and knockback tuning (PHYS)
@@ -108,11 +112,43 @@ for Normal, so Normal levels are byte-for-byte the same as before the sizes exis
 canvas when a world's level size changes; the HUD reads the canvas size. CSS has `--px` (a UI unit, the same in every
 arena) and `--gpx` (one game pixel, smaller in bigger arenas).
 
+## Characters
+
+Every player gets one of 20 characters (`CHARACTERS` in `chars.js`), drawn from the drawings in
+`tools/sprites/source`. Nothing is pre-drawn per move: `tools/sprites/build.py` exports each character's rig to
+`rigs.json` (head and torso as pixel parts, limb lengths, widths and colours, shoes, costume pieces like robes,
+capes, scarves and tails), and `chars.js` draws a frame from a pose with the same rig as the Python tool: two-bone
+IK for arms and legs, brush strokes in the character's colours, far limbs darker, a dark edge where a near limb
+crosses the body. Frames are cached by pose.
+
+`render.js` still describes every pose for a 13 px ninja (`poseFor`: punches, kicks, weapon swings, wall slides,
+gliding...). `mapPose()` turns that into the rig's terms: feet as fractions of leg length from the hip, hands as
+fractions of arm length from the shoulder, so each character keeps its own proportions. Weapon swings move the
+arm around the shoulder by the swing angle. Standing and running use the designed idle and run cycles instead.
+The weapon is drawn at the near hand, the outline (and its red/yellow flash when launched or charging) is added
+at draw time, and the hitbox doesn't change.
+
+The canvas is twice the game's size and everything is drawn through a 2x transform, so the levels look exactly
+as before, while a character's pixel is half a game pixel: the drawings keep their detail at the same size as the
+old ninjas. `renderer.width` / `height` give the size in game pixels. The old ninja is still there as a fallback
+while `rigs.json` loads.
+
+The host gives each new player and CPU a random character nobody else has (`randomChar` in `host.js`); the phone's
+**Random character** button asks for another one in the lobby.
+
+To change a character's look, edit `tools/sprites/chars.py` and run `python3 tools/sprites/build.py`: it rewrites
+the sheets and `rigs.json`. A new character also needs an entry in `CHARACTERS` and a portrait in `faces.js`.
+
 ## The HUD
 
 `hud.js` draws over the bottom 26 pixels of the canvas, which only ever show the level's outer wall.
-`drawFace()` builds each 20×20 face from parts (hood, eyes, brows, mouth, bruises), so a new expression is a new
-entry in `EXPR`. `FaceState.current()` picks the expression from what the fighter is doing, and `Hud.onEvent()`
+Each card shows the character's close-up from `faces.js`: a 20×20 base drawing per character (letters and a
+palette) with eyes, brows and mouth drawn on top for the expression. Eyes come in styles (`human`, `glow`, `dots`,
+`big` eyeballs), mouths too (`human`, `mask` for covered faces, `hollow`, `frog`, `croc`), so a new expression is a
+new entry in `EXPR`. Bruises land only on skin pixels, and each character's `over()` adds its own idle animation
+and damage: gopnik blows gum bubbles and his cap brim tears, furi's leaf sways and wilts, the tree loses needles
+and leaks sap, the croc loses teeth, the mushroom's cap gets bitten, gushti's tongue snaps a fly, and so on. The
+life icons are each character's 4×4 `mini`. The ninja face in `hud.js` is the fallback. `FaceState.current()` picks the expression from what the fighter is doing, and `Hud.onEvent()`
 reacts to world events (hits, KOs, pickups). Bruise level 0–4 and the health bars come from
 `1 − damage% / PHYS.hpRange`.
 
@@ -196,8 +232,8 @@ Phone → screen:
 - `{ t: 'in', s, x, y, b, p }`: stick x/y (−100..100), held buttons bitmask `b`
   (jump, attack, heavy, dash, item), press counters `p` (a tap shorter than a packet still counts). Sent on every change
   and about 5 times a second as a heartbeat. The channel is unordered, so `s` drops late packets.
-- `{ t: 'cmd', c: 'start' | 'newlevel' | 'color' | 'leave' }`
+- `{ t: 'cmd', c: 'start' | 'newlevel' | 'color' | 'char' | 'leave' }` (`char`: a random character nobody else has)
 
 Screen → phone:
-- `{ t: 'welcome', color }`, `{ t: 'st', phase, leader, pct, stocks, w, ... }` 4 times a second,
+- `{ t: 'welcome', color, char, charName }`, `{ t: 'st', phase, leader, pct, stocks, w, char, charName, ... }` 4 times a second,
   `{ t: 'buzz', p: [ms, ...] }` vibration, `{ t: 'full' }`.
