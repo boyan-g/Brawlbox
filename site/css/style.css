@@ -177,6 +177,9 @@ body.padmode { overflow: hidden; touch-action: none; user-select: none; -webkit-
 .tn-share textarea { width: 100%; height: 70px; font: 11px var(--font); color: var(--txt); background: #1c1830; border: 1px solid #4a4268; border-radius: 4px; }
 .tn-share div { display: flex; gap: 6px; margin: 4px 0 8px; }
 .tn-check { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-weight: 700; }
+.tn-site { background: #1a1530; border-radius: 4px; padding: 6px 8px; margin: 0 0 8px; color: #d8d2ee; }
+.tn-site b { color: var(--accent); }
+.tn-presets button.tn-sitebtn { flex: 1; background: #2b4a2f; border-color: #5aa860; }
 .tn-note { color: var(--muted); font-size: 11px; line-height: 1.35; margin: 4px 0 8px; }
 #tuner details { border-top: 1px solid #2a2440; padding: 4px 0; }
 #tuner summary { cursor: pointer; font-weight: 800; font-size: 13px; padding: 6px 0; color: #fff; }

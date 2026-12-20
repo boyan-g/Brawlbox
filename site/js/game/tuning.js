@@ -126,7 +126,7 @@ export function jumpInfo() {
 }
 
 export const BUILTIN_PRESETS = {
-  'Default': {},
+  'Original': {},
   'Snappy': { gravity: 1400, fallGravMul: 1.4, apexHang: 0.6, run: 135, accelGround: 2600, decelGround: 3200, accelAir: 1500, decelAir: 900, dashV: 340, dashT: 0.11, jumpCut: 0.35, maxFall: 380, fastFall: 560 },
   'Floaty': { gravity: 680, fallGravMul: 1, apexHang: 0.45, run: 108, accelAir: 650, decelAir: 250, maxFall: 230, fastFall: 380, jumpH: 5.2, djumpH: 4, launchGrav: 0.4 },
   'Heavy hitters': { kbMul: 1.25, dmgMul: 1.2, koSpeed: 320, hitstopMul: 1.5, hitstunMul: 1.15 },

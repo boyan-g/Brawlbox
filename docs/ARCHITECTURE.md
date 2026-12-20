@@ -15,7 +15,7 @@ site/js/input.js         phone / keyboard / gamepad input -> one input format
 site/js/render.js        pixel renderer: themes, tiles, fighters, weapons, effects
 site/js/sprites.js       pixel-art sprites as text (weapons, items)
 site/js/sfx.js           synthesized sound effects (no audio files)
-site/js/tuner.js         tuning panel UI (sliders, presets, hitbox view)
+site/js/tuner.js         tuning panel UI (sliders, presets, hitbox view, site-wide settings.json)
 site/js/hud.js           bottom HUD: pixel cards, Doom-style faces, bitmap digits (names are HTML in a pixel font)
 site/fonts/              Press Start 2P pixel font (SIL Open Font License), Latin and Cyrillic
 
@@ -61,6 +61,17 @@ gravity, so changing gravity changes airtime but not jump height. To add a slide
 `const.js`, make the game read `PHYS.yourValue` where it's used, and add an entry to `TUNING`.
 Presets only store the values that differ from default, so older presets keep working when new sliders are added.
 `site/js/tuner.js` is the panel UI. Settings are saved in the browser's localStorage (`bb.tuning`, `bb.presets`).
+
+Site-wide settings come from `site/settings.json`, which the panel's **Download for website** button writes:
+
+```json
+{ "default": "House rules", "presets": { "House rules": { "run": 160 } } }
+```
+
+The host fetches it once at startup (no cache). A missing or broken file is ignored. Its presets are listed
+first, and `default` names one of them or a built-in. `bb.tuning` remembers which version of the website's
+default the local settings were made against (`siteHash`): if that differs, the website's default is applied,
+so a new push reaches every screen while local tweaks survive reloads in between.
 
 ## CPU difficulty
 

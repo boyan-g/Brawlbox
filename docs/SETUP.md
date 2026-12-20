@@ -85,6 +85,23 @@ remembered on that computer. The **↺** next to a setting puts it back to defau
   on another computer, or send it to me and I can make it the new default.
 - **Show hitboxes** draws fighter bodies (green, blue while invincible), attack boxes (red), projectiles and items.
 
+### Settings for everyone
+
+The panel only changes the computer it's on. To make your settings the starting point for every screen that
+opens the website:
+
+1. Press **T**, load or tweak the settings you want.
+2. Press **Download for website** and give them a name (for example *House rules*). Your browser downloads
+   `settings.json`. It holds those settings as the website's default, plus your other saved presets.
+3. Put `settings.json` in the `site` folder of the repo (next to `index.html`), then commit and push.
+   Cloudflare redeploys and from then on every big screen starts with those settings.
+
+Only the big screen matters: phones are just controllers, so they need nothing. A screen that has never been
+tuned uses the website's default. A screen that has its own tweaks keeps them, until you push a new default:
+then every screen switches to the new one. **Reset all** goes back to the website's default, and the
+website's presets show up in the list under *This website* (the default has a ★). To go back to the original
+settings for everyone, delete `site/settings.json` and push, or download with the name *Original*.
+
 Address options: `?host&bots=3` starts with 3 CPU fighters, `?host&level=frost-K7F2Q` loads a level by code
 (`?host&level=large-frost-K7F2Q` for a Large one).
 
