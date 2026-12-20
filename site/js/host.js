@@ -4,7 +4,7 @@ import { generate, THEMES, THEME_KEYS } from './game/gen.js';
 import { randomSeed } from './game/rng.js';
 import { World } from './game/world.js';
 import { Bot, BOT_LEVELS } from './game/bot.js';
-import { STEP, COLORS, MAX_PLAYERS, VW, LH, PHYS } from './game/const.js';
+import { STEP, COLORS, MAX_PLAYERS, PHYS, ARENAS } from './game/const.js';
 import { ITEMS } from './game/moves.js';
 import { Renderer } from './render.js';
 import { Sfx } from './sfx.js';
@@ -29,7 +29,7 @@ export function startHost({ local, base }) {
 
   const S = {
     code, phase: 'lobby', players: [], nextFid: 1,
-    settings: Object.assign({ stocks: 3, items: true, theme: 'random', cpu: 'normal' }, store.get('settings', {})),
+    settings: Object.assign({ stocks: 3, items: true, theme: 'random', cpu: 'normal', size: 'normal' }, store.get('settings', {})),
     level: null, world: null, countdown: 0, slowmo: 0, overT: 0, eliminated: [],
   };
   const fidMap = new Map(), cidMap = new Map();
@@ -178,11 +178,13 @@ export function startHost({ local, base }) {
   }
 
   // ---- levels and phases
+  // A typed level code carries its own arena size (no size = Normal); new random levels use the Arena setting.
   function newLevel(code) {
-    const th = S.settings.theme;
-    const seed = code || (th === 'random' ? randomSeed() : th + '-' + randomSeed());
+    const th = S.settings.theme, sz = ARENAS[S.settings.size] ? S.settings.size : 'normal';
+    const seed = code || ((sz !== 'normal' ? sz + '-' : '') + (th === 'random' ? '' : th + '-') + randomSeed());
     S.level = generate(seed);
-    $('#levelName').textContent = S.level.name;
+    if (S.level.size !== S.settings.size) { S.settings.size = S.level.size; saveSettings(); $('#sizeSel').value = S.level.size; }
+    $('#levelName').textContent = S.level.name + (S.level.size !== 'normal' ? ' · ' + ARENAS[S.level.size].name : '');
     $('#levelCode').textContent = S.level.seed;
   }
   function makeWorld(mode) {
@@ -234,9 +236,14 @@ export function startHost({ local, base }) {
   themeSel.innerHTML = '<option value="random">Random theme</option>' + THEME_KEYS.map(k => `<option value="${k}">${THEMES[k].name}</option>`).join('');
   themeSel.value = S.settings.theme;
   themeSel.addEventListener('change', () => { S.settings.theme = themeSel.value; saveSettings(); newLevel(); enterLobby(); themeSel.blur(); });
+  const sizeSel = $('#sizeSel');
+  sizeSel.innerHTML = Object.keys(ARENAS).map(k => `<option value="${k}">Arena: ${ARENAS[k].name}</option>`).join('');
+  if (!ARENAS[S.settings.size]) S.settings.size = 'normal';
+  sizeSel.value = S.settings.size;
+  sizeSel.addEventListener('change', () => { S.settings.size = sizeSel.value; saveSettings(); newLevel(); enterLobby(); sizeSel.blur(); });
   $('#btnNewLevel').addEventListener('click', () => { newLevel(); enterLobby(); });
   $('#levelCode').addEventListener('click', () => {
-    const c = prompt('Level code (e.g. K7F2Q or frost-K7F2Q):', S.level.seed);
+    const c = prompt('Level code (e.g. K7F2Q, frost-K7F2Q or large-frost-K7F2Q):', S.level.seed);
     if (c && c.trim()) { newLevel(c.trim()); enterLobby(); }
   });
   $('#stockMinus').addEventListener('click', () => { S.settings.stocks = Math.max(1, S.settings.stocks - 1); saveSettings(); updateLobby(); });
@@ -329,7 +336,7 @@ export function startHost({ local, base }) {
     const el = document.createElement('div');
     el.className = 'pop' + (big ? ' big' : '');
     el.textContent = txt;
-    el.style.left = (x / VW * 100) + '%'; el.style.top = (y / 270 * 100) + '%'; el.style.color = color;
+    el.style.left = (x / renderer.cv.width * 100) + '%'; el.style.top = (y / renderer.cv.height * 100) + '%'; el.style.color = color;
     el.style.animationDuration = life + 's';
     $('#stage').appendChild(el);
     setTimeout(() => el.remove(), life * 1000);
@@ -371,6 +378,7 @@ export function startHost({ local, base }) {
       if (steps >= 5) acc = 0;
     }
     renderer.draw(S.world, realDt);
+    if (renderer.cv.width !== layoutW) layout();     // arena size changed
     hud.draw(renderer.ctx, S.world, realDt);
     stT -= realDt; if (stT <= 0) { stT = 0.25; broadcastStatus(); }
     chkT -= realDt; if (chkT <= 0) { chkT = 1; checkPlayers(); }
@@ -391,13 +399,18 @@ export function startHost({ local, base }) {
 
   // ---- layout: fit a 16:9 stage, 1 game pixel = --px
   const tuner = initTuner({ renderer, toast, onToggle: () => layout() });
+  // The stage is always 16:9. --px is the UI unit (the same in every arena); --gpx is one game pixel,
+  // which is smaller in bigger arenas (used by the HUD names, which sit on the canvas HUD).
+  let layoutW = 0;
   function layout() {
     const tw = tuner.width();
     $('#host').style.paddingRight = tw + 'px';
-    const s = Math.min((innerWidth - tw) / VW, innerHeight / 270);
+    const s = Math.min((innerWidth - tw) / 480, innerHeight / 270);
     const stage = $('#stage');
-    stage.style.width = Math.floor(VW * s) + 'px'; stage.style.height = Math.floor(270 * s) + 'px';
+    stage.style.width = Math.floor(480 * s) + 'px'; stage.style.height = Math.floor(270 * s) + 'px';
     stage.style.setProperty('--px', s + 'px');
+    layoutW = renderer.cv.width;
+    stage.style.setProperty('--gpx', (s * 480 / layoutW) + 'px');
   }
   addEventListener('resize', layout); layout();
 

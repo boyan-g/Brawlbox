@@ -40,9 +40,9 @@ body.hosting { overflow: hidden; background: #000; }
 #game { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
 #hud { position: absolute; inset: 0; pointer-events: none; }
 .hn {
-  position: absolute; font-family: 'Press Start 2P', var(--font); font-size: calc(var(--px) * 4); line-height: 1;
+  position: absolute; font-family: 'Press Start 2P', var(--font); font-size: calc(var(--gpx, var(--px)) * 4); line-height: 1;
   color: #fff; white-space: nowrap; overflow: hidden; text-overflow: clip;
-  text-shadow: calc(var(--px) * 0.5) calc(var(--px) * 0.5) 0 #14121c;
+  text-shadow: calc(var(--gpx, var(--px)) * 0.5) calc(var(--gpx, var(--px)) * 0.5) 0 #14121c;
 }
 
 #lobby { position: absolute; inset: 0; pointer-events: none; }

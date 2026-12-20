@@ -8,6 +8,14 @@ export const LH = H * T;        // 250: level area height
 export const HUD_H = 20;        // HUD strip under the level
 export const VH = LH + HUD_H;   // 270: full canvas height (x4 = 1080p)
 export const STEP = 1 / 60;     // fixed simulation step
+
+// Arena sizes. Fighters and physics are the same in all of them; bigger arenas just have more tiles,
+// so everything looks smaller on screen. Each is 16:9 with the 20 px HUD strip under the level.
+export const ARENAS = {
+  normal: { name: 'Normal', w: 48, h: 25 },   // 480x270 canvas, x4 on 1080p
+  large:  { name: 'Large',  w: 64, h: 34 },   // 640x360, x3
+  huge:   { name: 'Huge',   w: 80, h: 43 },   // 800x450
+};
 export const MAX_PLAYERS = 8;
 
 export const COLORS = [

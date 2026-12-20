@@ -2,6 +2,7 @@
 //   node tools/sim.mjs            -> 20 matches of 4 bots, prints stats
 //   node tools/sim.mjs 50 6       -> 50 matches of 6 bots
 //   node tools/sim.mjs 30 4 easy  -> CPU level: easy | normal | hard | mix (mix = levels take turns, reports wins per level)
+//   node tools/sim.mjs 20 6 hard large -> arena size: normal | large | huge
 // Checks for crashes, NaN positions, fighters stuck in walls, and reports how KOs happen.
 
 import { generate, THEME_KEYS } from '../site/js/game/gen.js';
@@ -13,13 +14,14 @@ import { embedded } from '../site/js/game/physics.js';
 const matches = +process.argv[2] || 20;
 const players = +process.argv[3] || 4;
 const levelArg = process.argv[4] || 'hard';
+const sizeArg = process.argv[5] || 'normal';
 const wins = {}, entries = {};
 const maxSecs = 240;
 
 let totalKO = 0, koPct = [], causes = {}, durations = [], timeouts = 0, problems = 0, events = {};
 const t0 = Date.now();
 for (let m = 0; m < matches; m++) {
-  const seed = THEME_KEYS[m % THEME_KEYS.length] + '-M' + m;
+  const seed = (sizeArg !== 'normal' ? sizeArg + '-' : '') + THEME_KEYS[m % THEME_KEYS.length] + '-M' + m;
   const level = generate(seed);
   const W = new World(level, { mode: 'match', stocks: 3, items: true });
   const bots = [];

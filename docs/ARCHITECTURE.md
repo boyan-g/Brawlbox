@@ -77,6 +77,16 @@ When the hitbox comes out, `lunge` (per move in `moves.js`, scaled by `lungeMul`
 if you weren't already moving forward faster. Shooting uses `walk: 0.7`, so you can walk while you fire.
 All four are sliders in the tuning panel's **Attacks** section.
 
+## Arena sizes
+
+`ARENAS` in `const.js` lists the sizes (Normal 48×25, Large 64×34, Huge 80×43 tiles). Each is 16:9 including the
+HUD strip, so the stage on screen never changes shape; only the canvas resolution does. Fighters, physics and jump
+reach are identical, so bigger arenas use the same platform-spacing rules and just place more of everything. In
+`gen.js`, `kx`, `ky` and `ka` (width, height and area compared with Normal) scale lengths and counts. They're exactly 1
+for Normal, so Normal levels are byte-for-byte the same as before the sizes existed. The renderer resizes the
+canvas when a world's level size changes; the HUD reads the canvas size. CSS has `--px` (a UI unit, the same in every
+arena) and `--gpx` (one game pixel, smaller in bigger arenas).
+
 ## The HUD
 
 `hud.js` draws over the bottom 26 pixels of the canvas, which only ever show the level's outer wall.
@@ -141,7 +151,7 @@ Add an entry to `THEMES` in `gen.js` (how often each piece appears) and a palett
 
 ```jsonc
 {
-  "v": 1, "w": 48, "h": 25, "theme": "frost", "seed": "frost-K7F2Q", "name": "Frost Cavern",
+  "v": 1, "w": 48, "h": 25, "theme": "frost", "seed": "frost-K7F2Q", "name": "Frost Cavern",   // w/h: any arena size
   "tiles": "1*49,0*46,1*2,...",          // run-length: tileId*count, row by row
   "zones":   [{ "type": "flip", "x": 200, "y": 10, "w": 80, "h": 70 }],
   "portals": [{ "x": 30, "y": 160, "w": 10, "h": 20, "to": 1 }, ...],

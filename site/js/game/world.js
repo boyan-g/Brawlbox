@@ -34,6 +34,8 @@ export class World {
     this.shakeT = 0; this.shakeMag = 0;
     this.itemT = 2.5 + Math.random() * 2;
     this.over = false; this.winnerId = null;
+    this.pw = this.level.w * T; this.ph = this.level.h * T;                 // level size in pixels
+    this.areaK = Math.sqrt((this.level.w * this.level.h) / (48 * 25));      // 1 in the Normal arena
   }
 
   emit(type, data) { this.events.push(Object.assign({}, data, { type })); }
@@ -44,7 +46,7 @@ export class World {
   addFighter(id, colorIdx, name, slot) {
     const f = new Fighter(id, colorIdx, name);
     f.stocks = this.stocks;
-    const sp = this.level.spawns[slot % this.level.spawns.length] || { x: 24, y: 20 };
+    const sp = this.level.spawns[slot % this.level.spawns.length] || { x: this.level.w >> 1, y: this.level.h - 3 };
     this.placeAt(f, sp);
     f.face = sp.x < this.level.w / 2 ? 1 : -1;
     f.invulnT = 0.5;
@@ -77,7 +79,7 @@ export class World {
       chargeT: 0, gdir: 1, rot: 0, weapon: null, feather: 0, invulnT: PHYS.respawnInvuln, lastHitBy: null,
       airJumps: PHYS.airJumps, dashes: 1,
     });
-    this.placeAt(f, best || { x: 24, y: 20 });
+    this.placeAt(f, best || { x: this.level.w >> 1, y: this.level.h - 3 });
     this.emit('spawn', { id: f.id, x: f.cx, y: f.cy });
     this.puff(f.cx, f.cy, 14, { c: '#ffffff', sp: 60, life: 0.5 });
   }
@@ -390,8 +392,8 @@ export class World {
     if (this.itemsOn && !this.locked) {
       this.itemT -= dt;
       if (this.itemT <= 0) {
-        this.itemT = PHYS.itemRate > 0 ? (6 + Math.random() * 5) / PHYS.itemRate : 1;
-        if (PHYS.itemRate > 0 && this.items.length < PHYS.maxItems) this.spawnItem();
+        this.itemT = PHYS.itemRate > 0 ? (6 + Math.random() * 5) / PHYS.itemRate / this.areaK : 1;
+        if (PHYS.itemRate > 0 && this.items.length < Math.round(PHYS.maxItems * this.areaK)) this.spawnItem();
       }
     }
     for (let k = this.items.length - 1; k >= 0; k--) {
@@ -403,7 +405,7 @@ export class World {
       const hy = moveY(L, it, it.vy * dt, false, this.movers);
       it.grounded = !!(hy && hy.dir > 0);
       if (hy) { it.vy = hy.dir > 0 && Math.abs(it.vy) > 120 ? -it.vy * 0.3 : 0; if (it.grounded) it.vx *= Math.pow(0.02, dt); }
-      if (it.life <= 0 || overlapTiles(L, it.x, it.y + 2, it.w, it.h - 2, p => p.lava) || it.y > LH + 20) { this.items.splice(k, 1); continue; }
+      if (it.life <= 0 || overlapTiles(L, it.x, it.y + 2, it.w, it.h - 2, p => p.lava) || it.y > this.ph + 20) { this.items.splice(k, 1); continue; }
       // pickup
       for (const f of this.fighters) {
         if (f.dead || f.state === 'stun') continue;
@@ -491,7 +493,7 @@ export class World {
         }
       }
       if (!remove && p.portalCD <= 0) this.checkPortals(p);
-      if (!remove && (overlapTiles(L, p.x, p.y, p.w, p.h, q => q.lava) || p.x < -20 || p.x > VW + 20 || p.y < -20 || p.y > LH + 20)) {
+      if (!remove && (overlapTiles(L, p.x, p.y, p.w, p.h, q => q.lava) || p.x < -20 || p.x > this.pw + 20 || p.y < -20 || p.y > this.ph + 20)) {
         if (p.type === 'bomb') this.explode(p);
         remove = true;
       }
@@ -575,7 +577,7 @@ export class World {
       if (f.grounded) eachTileUnderFeet(L, f, (tx, ty, id) => { if (TP[id].crumble) this.touchCrumble(tx, ty); });
       this.checkPortals(f);
       if (embedded(L, f)) this.unstick(f);
-      if (f.x < -T || f.x > VW + T || f.y < -2 * T || f.y > LH + 2 * T) { this.respawn(f); }
+      if (f.x < -T || f.x > this.pw + T || f.y < -2 * T || f.y > this.ph + 2 * T) { this.respawn(f); }
     }
     this.updateProjectiles(dt);
     this.updateItems(dt);

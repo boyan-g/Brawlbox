@@ -1,4 +1,5 @@
-// Pixel renderer for the host screen. Draws at 480x270 (scaled up crisp by CSS).
+// Pixel renderer for the host screen. Draws at the level's size plus the HUD strip
+// (480x270 for the Normal arena, bigger for Large/Huge), scaled up crisp by CSS.
 // Static layer (background + tiles) is cached and rebuilt when tiles change.
 
 import { T, W as LW, VW, LH, VH, COLORS, PHYS } from './game/const.js';
@@ -74,6 +75,7 @@ function spikeTile(dir) {
 // ---------- background
 function drawBackground(cv, L, P) {
   const c = cv.getContext('2d');
+  const VW = cv.width, LH = cv.height, sx = VW / 480, sy = LH / 250, sa = sx * sy;   // all 1 in the Normal arena
   const rng = makeRng(L.seed + ':bg');
   const g = c.createLinearGradient(0, 0, 0, LH);
   g.addColorStop(0, P.sky[0]); g.addColorStop(1, P.sky[1]);
@@ -81,40 +83,40 @@ function drawBackground(cv, L, P) {
   switch (L.theme) {
     case 'temple': {
       for (let y = 0; y < LH; y += 12) for (let x = (y / 12 % 2) * 12; x < VW; x += 24) rect(c, x, y, 23, 11, P.far2);
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < Math.ceil(9 * sx); i++) {
         const x = i * 58 + rng.int(-6, 6), w = 14;
         rect(c, x, 20, w, LH, P.far); rect(c, x - 3, 16, w + 6, 5, P.far); rect(c, x + 2, 24, 2, LH, P.far2);
         for (let a = 0; a < 22; a++) { const ang = Math.PI + a / 21 * Math.PI; rect(c, Math.round(x + w + 22 + Math.cos(ang) * 22), Math.round(40 + Math.sin(ang) * 18), 3, 3, P.far); }
       }
-      for (let i = 0; i < 18; i++) { const x = rng.int(0, VW), len = rng.int(6, 30); for (let k = 0; k < len; k++) rect(c, x + Math.round(Math.sin(k * 0.5) * 1.5), k, 1, 1, '#2f4a33'); }
+      for (let i = 0; i < Math.round(18 * sx); i++) { const x = rng.int(0, VW), len = rng.int(6, 30); for (let k = 0; k < len; k++) rect(c, x + Math.round(Math.sin(k * 0.5) * 1.5), k, 1, 1, '#2f4a33'); }
       break;
     }
     case 'frost': {
-      for (let i = 0; i < 40; i++) { const x = rng.int(0, VW), len = rng.int(8, 50), w = rng.int(3, 8); for (let k = 0; k < len; k++) { const ww = Math.max(1, Math.round(w * (1 - k / len))); rect(c, x - (ww >> 1), k, ww, 1, k % 7 === 0 ? P.far2 : P.far); } }
-      for (let i = 0; i < 10; i++) { const x = rng.int(0, VW), h = rng.int(20, 60), w = rng.int(6, 14); for (let k = 0; k < h; k++) { const ww = Math.max(1, Math.round(w * Math.min(1, k / 8))); rect(c, x - (ww >> 1), LH - k, ww, 1, P.far2); } }
-      for (let i = 0; i < 90; i++) rect(c, rng.int(0, VW), rng.int(0, LH), 1, 1, 'rgba(255,255,255,0.35)');
+      for (let i = 0; i < Math.round(40 * sx); i++) { const x = rng.int(0, VW), len = rng.int(8, 50), w = rng.int(3, 8); for (let k = 0; k < len; k++) { const ww = Math.max(1, Math.round(w * (1 - k / len))); rect(c, x - (ww >> 1), k, ww, 1, k % 7 === 0 ? P.far2 : P.far); } }
+      for (let i = 0; i < Math.round(10 * sx); i++) { const x = rng.int(0, VW), h = rng.int(20, 60), w = rng.int(6, 14); for (let k = 0; k < h; k++) { const ww = Math.max(1, Math.round(w * Math.min(1, k / 8))); rect(c, x - (ww >> 1), LH - k, ww, 1, P.far2); } }
+      for (let i = 0; i < Math.round(90 * sa); i++) rect(c, rng.int(0, VW), rng.int(0, LH), 1, 1, 'rgba(255,255,255,0.35)');
       break;
     }
     case 'forge': {
-      for (let i = 0; i < 12; i++) { const x = rng.int(0, VW), w = rng.int(10, 24), top = rng.int(20, 120); rect(c, x, top, w, LH, P.far); for (let y = top + 8; y < LH; y += rng.int(14, 24)) rect(c, x + 3, y, 3, 2, 'rgba(255,154,60,0.45)'); }
-      for (let i = 0; i < 6; i++) { const y = rng.int(30, LH - 30); rect(c, 0, y, VW, 3, P.far2); rect(c, 0, y + 3, VW, 1, '#1a0b07'); }
-      for (let i = 0; i < 5; i++) { const cx = rng.int(20, VW - 20), cy = rng.int(30, LH - 40), r = rng.int(10, 22); ring(c, cx, cy, r, P.far2); ring(c, cx, cy, r - 1, P.far2); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; rect(c, Math.round(cx + Math.cos(a) * (r + 2)) - 1, Math.round(cy + Math.sin(a) * (r + 2)) - 1, 3, 3, P.far2); } }
+      for (let i = 0; i < Math.round(12 * sx); i++) { const x = rng.int(0, VW), w = rng.int(10, 24), top = rng.int(20, Math.round(120 * sy)); rect(c, x, top, w, LH, P.far); for (let y = top + 8; y < LH; y += rng.int(14, 24)) rect(c, x + 3, y, 3, 2, 'rgba(255,154,60,0.45)'); }
+      for (let i = 0; i < Math.round(6 * sy); i++) { const y = rng.int(30, LH - 30); rect(c, 0, y, VW, 3, P.far2); rect(c, 0, y + 3, VW, 1, '#1a0b07'); }
+      for (let i = 0; i < Math.round(5 * sa); i++) { const cx = rng.int(20, VW - 20), cy = rng.int(30, LH - 40), r = rng.int(10, 22); ring(c, cx, cy, r, P.far2); ring(c, cx, cy, r - 1, P.far2); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; rect(c, Math.round(cx + Math.cos(a) * (r + 2)) - 1, Math.round(cy + Math.sin(a) * (r + 2)) - 1, 3, 3, P.far2); } }
       break;
     }
     case 'sky': {
-      for (let i = 0; i < 4; i++) { const x = rng.int(-30, VW), y = rng.int(150, 230), w = rng.int(60, 120); for (let k = 0; k < 14; k++) { const ww = Math.round(w * (1 - k / 14)); rect(c, x + (w - ww) / 2, y + k, ww, 1, P.far2); } rect(c, x, y - 3, w, 3, '#9ad8a8'); }
-      for (let i = 0; i < 9; i++) { const cx = rng.int(0, VW), cy = rng.int(10, 150), n = rng.int(3, 6); for (let k = 0; k < n; k++) disk(c, cx + k * 9 - n * 4, cy + rng.int(-3, 3), rng.int(5, 10), 'rgba(255,255,255,0.75)'); }
+      for (let i = 0; i < Math.round(4 * sx); i++) { const x = rng.int(-30, VW), y = rng.int(Math.round(150 * sy), Math.round(230 * sy)), w = rng.int(60, 120); for (let k = 0; k < 14; k++) { const ww = Math.round(w * (1 - k / 14)); rect(c, x + (w - ww) / 2, y + k, ww, 1, P.far2); } rect(c, x, y - 3, w, 3, '#9ad8a8'); }
+      for (let i = 0; i < Math.round(9 * sa); i++) { const cx = rng.int(0, VW), cy = rng.int(10, Math.round(150 * sy)), n = rng.int(3, 6); for (let k = 0; k < n; k++) disk(c, cx + k * 9 - n * 4, cy + rng.int(-3, 3), rng.int(5, 10), 'rgba(255,255,255,0.75)'); }
       break;
     }
     case 'lab': {
       for (let x = 0; x < VW; x += 20) rect(c, x, 0, 1, LH, P.far2);
       for (let y = 0; y < LH; y += 20) rect(c, 0, y, VW, 1, P.far2);
-      for (let i = 0; i < 10; i++) { const x = rng.int(0, VW - 40), y = rng.int(10, LH - 40), w = rng.int(20, 50), h = rng.int(14, 30); rect(c, x, y, w, h, P.far); rect(c, x + 2, y + 2, w - 4, 1, '#1d2d4d'); for (let k = 0; k < 4; k++) rect(c, x + 3 + k * 4, y + h - 4, 2, 1, rng.chance(0.5) ? '#3fd6d0' : '#a565f0'); }
+      for (let i = 0; i < Math.round(10 * sa); i++) { const x = rng.int(0, VW - 40), y = rng.int(10, LH - 40), w = rng.int(20, 50), h = rng.int(14, 30); rect(c, x, y, w, h, P.far); rect(c, x + 2, y + 2, w - 4, 1, '#1d2d4d'); for (let k = 0; k < 4; k++) rect(c, x + 3 + k * 4, y + h - 4, 2, 1, rng.chance(0.5) ? '#3fd6d0' : '#a565f0'); }
       break;
     }
   }
   // vignette
-  const v = c.createRadialGradient(VW / 2, LH / 2, 80, VW / 2, LH / 2, 300);
+  const v = c.createRadialGradient(VW / 2, LH / 2, 80 * sx, VW / 2, LH / 2, 300 * sx);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.35)');
   c.fillStyle = v; c.fillRect(0, 0, VW, LH);
 }
@@ -314,6 +316,7 @@ export class Renderer {
     this.bg = mk(VW, LH); this.stat = mk(VW, LH);
     this.fc = mk(64, 48); this.fs = mk(64, 48);
     this.world = null; this.version = -1; this.dyn = [];
+    this.vw = VW; this.lh = LH;
     this.trails = new Map();
     this.flashT = 0; this.time = 0;
     this.debug = { hitboxes: false };
@@ -323,9 +326,17 @@ export class Renderer {
 
   rebuild(W) {
     const L = W.level, P = THEME_PAL[L.theme] || THEME_PAL.temple;
+    // a different arena size: resize the canvas (HUD strip stays 20 px under the level)
+    const vw = L.w * T, lh = L.h * T;
+    if (vw !== this.vw || lh !== this.lh || this.cv.width !== vw || this.cv.height !== lh + 20) {
+      this.vw = vw; this.lh = lh;
+      this.cv.width = vw; this.cv.height = lh + 20;
+      this.bg.width = this.stat.width = vw; this.bg.height = this.stat.height = lh;
+      this.world = null;
+    }
     if (this.world !== W) { drawBackground(this.bg, L, P); this.world = W; this.trails.clear(); this.hpShow.clear(); }
     const c = this.stat.getContext('2d');
-    c.clearRect(0, 0, VW, LH);
+    c.clearRect(0, 0, this.vw, this.lh);
     c.drawImage(this.bg, 0, 0);
     this.dyn = [];
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
@@ -341,7 +352,7 @@ export class Renderer {
     this.time += dt;
     const c = this.ctx, L = W.level, P = THEME_PAL[L.theme] || THEME_PAL.temple, t = this.time;
     if (this.world !== W || this.version !== L.version) this.rebuild(W);
-    rect(c, 0, 0, VW, LH, '#000');
+    rect(c, 0, 0, this.vw, this.lh, '#000');
     c.save();
     if (W.shakeT > 0) c.translate(Math.round((Math.random() - 0.5) * W.shakeMag * 2), Math.round((Math.random() - 0.5) * W.shakeMag * 2));
     c.drawImage(this.stat, 0, 0);
@@ -357,7 +368,7 @@ export class Renderer {
     this.drawParticles(c, W);
     if (this.debug.hitboxes) this.drawHitboxes(c, W);
     c.restore();
-    if (this.flashT > 0) { this.flashT -= dt; c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(0, 0, VW, LH); }
+    if (this.flashT > 0) { this.flashT -= dt; c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(0, 0, this.vw, this.lh); }
   }
 
   // Debug view: fighter bodies (green, blue while invincible), live attack boxes (red), projectiles (yellow), items (cyan)

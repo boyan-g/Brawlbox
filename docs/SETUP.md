@@ -72,7 +72,9 @@ Click or press a key on the big screen once to turn the sound on (browsers block
 Big-screen keys: **Enter** start / next level · **N** new level · **B** add CPU · **T** tuning panel ·
 **Tab** hide the lobby panels · **F** fullscreen · **M** sound on/off · **Esc** back to the lobby.
 
-CPU difficulty (Easy / Normal / Hard) is the drop-down next to **+ CPU**.
+CPU difficulty (Easy / Normal / Hard) is the drop-down next to **+ CPU**. Arena size (Normal / Large / Huge)
+is the drop-down next to the theme. On a 1080p screen Normal is drawn 4× and Large 3×, so Large looks the
+sharpest of the bigger sizes; Huge is best on a big TV.
 
 ### Tuning panel
 
@@ -83,7 +85,8 @@ remembered on that computer. The **↺** next to a setting puts it back to defau
   on another computer, or send it to me and I can make it the new default.
 - **Show hitboxes** draws fighter bodies (green, blue while invincible), attack boxes (red), projectiles and items.
 
-Address options: `?host&bots=3` starts with 3 CPU fighters, `?host&level=frost-K7F2Q` loads a level by code.
+Address options: `?host&bots=3` starts with 3 CPU fighters, `?host&level=frost-K7F2Q` loads a level by code
+(`?host&level=large-frost-K7F2Q` for a Large one).
 
 ## 5. Test on your own computer
 
@@ -108,6 +111,8 @@ Headless checks (Node 22 or newer):
 node tools/sim.mjs 20 4        # 20 CPU-only matches with 4 fighters: crashes, stuck fighters, how KOs happen
 node tools/sim.mjs 30 4 easy   # same with Easy CPUs (easy | normal | hard)
 node tools/sim.mjs 60 3 mix    # Easy vs Normal vs Hard: how many matches each level wins
+node tools/sim.mjs 12 6 normal large   # 6 Normal CPUs in Large arenas (normal | large | huge)
+node tools/print-level.mjs large-K7F2Q # print a Large level
 node tools/print-level.mjs K7F2Q frost-AB12    # print levels as text
 python3 tools/make_icons.py    # rebuild the app and site icons
 ```

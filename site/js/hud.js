@@ -2,12 +2,13 @@
 // (looks around, winces when hit, gets bruised as health drops), damage %, lives and the held weapon.
 // Only the names are HTML (so any alphabet works), in a pixel font.
 
-import { VW, VH, COLORS, PHYS } from './game/const.js';
+import { COLORS, PHYS } from './game/const.js';
 import { ITEMS } from './game/moves.js';
 import { spriteCanvas } from './sprites.js';
 import { THEME_PAL } from './render.js';
 
-export const HUD_Y = 244;          // the HUD covers the bottom of the level's outer wall
+// The HUD covers the bottom 26 px of the canvas: the 20 px strip plus the bottom of the level's outer wall.
+const HUD_H = 26;
 const CARD_H = 24;
 const INK = '#14121c';
 
@@ -175,24 +176,26 @@ const levelOf = (h) => (h > 0.8 ? 0 : h > 0.6 ? 1 : h > 0.4 ? 2 : h > 0.2 ? 3 : 
 
 const CPU_TAG = { easy: ['E', '#6be07a'], normal: ['N', '#f5c33b'], hard: ['H', '#ff6a6a'] };
 
-export function cardRects(n) {
+// vw, vh: canvas size in game pixels
+export function cardRects(n, vw = 480, vh = 270) {
   const gap = 2;
-  const cw = Math.min(80, Math.floor((VW - 6 - gap * (n - 1)) / Math.max(1, n)));
+  const cw = Math.min(80, Math.floor((vw - 6 - gap * (n - 1)) / Math.max(1, n)));
   const total = n * cw + gap * (n - 1);
-  const x0 = Math.floor((VW - total) / 2);
-  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (cw + gap), y: HUD_Y + 1, w: cw, h: CARD_H }));
+  const x0 = Math.floor((vw - total) / 2);
+  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (cw + gap), y: vh - HUD_H + 1, w: cw, h: CARD_H }));
 }
 
 export class Hud {
-  constructor(el) { this.el = el; this.cards = []; this.faces = new Map(); this.t = 0; }
+  constructor(el) { this.el = el; this.cards = []; this.faces = new Map(); this.t = 0; this.vw = 480; this.vh = 270; }
 
   // cards: [{ fid, name, bot: 'easy'|'normal'|'hard'|null, leader, online }]
   setCards(cards) {
     this.cards = cards;
-    const rects = cardRects(cards.length);
+    const { vw, vh } = this;
+    const rects = cardRects(cards.length, vw, vh);
     this.el.innerHTML = cards.map((c, i) => {
       const r = rects[i];
-      return `<div class="hn" style="left:${(r.x + 25) / VW * 100}%;top:${(r.y + 2) / VH * 100}%;width:${(r.w - 27 - (c.bot || c.leader ? 6 : 0)) / VW * 100}%">${esc(c.name)}</div>`;
+      return `<div class="hn" style="left:${(r.x + 25) / vw * 100}%;top:${(r.y + 2) / vh * 100}%;width:${(r.w - 27 - (c.bot || c.leader ? 6 : 0)) / vw * 100}%">${esc(c.name)}</div>`;
     }).join('');
     for (const c of cards) if (!this.faces.has(c.fid)) this.faces.set(c.fid, new FaceState());
   }
@@ -215,12 +218,14 @@ export class Hud {
 
   draw(c, W, dt) {
     this.t += dt;
+    const VW = c.canvas.width, VH = c.canvas.height, HY = VH - HUD_H;
+    if (VW !== this.vw || VH !== this.vh) { this.vw = VW; this.vh = VH; this.setCards(this.cards); }   // arena size changed
     const P = THEME_PAL[W.level.theme] || THEME_PAL.temple;
     // strip
-    rect(c, 0, HUD_Y, VW, VH - HUD_Y, P.dark);
-    for (let y = HUD_Y + 2; y < VH; y += 2) for (let x = (y / 2) % 2 ? 1 : 3; x < VW; x += 4) rect(c, x, y, 1, 1, 'rgba(0,0,0,0.25)');
-    rect(c, 0, HUD_Y, VW, 1, INK); rect(c, 0, HUD_Y + 1, VW, 1, P.light); rect(c, 0, VH - 1, VW, 1, INK);
-    const rects = cardRects(this.cards.length);
+    rect(c, 0, HY, VW, VH - HY, P.dark);
+    for (let y = HY + 2; y < VH; y += 2) for (let x = (y / 2) % 2 ? 1 : 3; x < VW; x += 4) rect(c, x, y, 1, 1, 'rgba(0,0,0,0.25)');
+    rect(c, 0, HY, VW, 1, INK); rect(c, 0, HY + 1, VW, 1, P.light); rect(c, 0, VH - 1, VW, 1, INK);
+    const rects = cardRects(this.cards.length, VW, VH);
     this.cards.forEach((card, i) => this.drawCard(c, rects[i], card, W.get(card.fid), W, dt));
   }
 
@@ -258,7 +263,7 @@ export class Hud {
     } else glyph(c, MINI.inf, tx, ly - 1, '#cfc8e8');   // warm-up: endless lives
     // weapon (or feather) on the right of the lives row
     const wt = f && f.weapon ? f.weapon.type : f && f.feather > 0 ? 'feather' : null;
-    if (wt) this.weapon(c, wt, r.x + r.w - 3, ly + 2, f.weapon && ITEMS[wt].kind === 'ranged' && wt !== 'boomerang' ? f.weapon.ammo : null);
+    if (wt) this.weapon(c, wt, r.x + r.w - 3, ly + 2, f.weapon && ITEMS[wt].kind === 'ranged' && wt !== 'boomerang' ? f.weapon.ammo : null, r.y + r.h - 1);
     // CPU level / leader tag, top-right
     if (card.bot && CPU_TAG[card.bot]) {
       const [l, cl] = CPU_TAG[card.bot], w = textWidth(MINI, l);
@@ -275,11 +280,11 @@ export class Hud {
     rect(c, x + 1, y, 2, 1, col.main); rect(c, x, y + 1, 4, 1, col.light); rect(c, x, y + 2, 4, 1, col.main); rect(c, x + 1, y + 2, 2, 1, '#f2c79b'); rect(c, x + 1, y + 3, 2, 1, col.main);
   }
 
-  weapon(c, type, right, cy, ammo) {
+  weapon(c, type, right, cy, ammo, bottom) {
     const s = spriteCanvas(type), sil = silhouette(type);
     const tall = s.h > s.w;
     const w = tall ? s.h : s.w, h = tall ? s.w : s.h;
-    const x = right - w, y = Math.min(Math.round(cy - h / 2), HUD_Y + CARD_H - 1 - h);   // stay inside the card
+    const x = right - w, y = Math.min(Math.round(cy - h / 2), bottom - h);   // stay inside the card
     const put = (img, dx, dy) => {
       c.save();
       if (tall) { c.translate(x + w + dx, y + dy); c.rotate(Math.PI / 2); c.drawImage(img, 0, 0); }
