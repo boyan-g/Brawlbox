@@ -15,6 +15,8 @@
       "fastFall": 560,
       "dashV": 340,
       "dashT": 0.11,
+      "atkSize": 120,
+      "hurtSize": 210,
       "kbMul": 1.5
     }
   }
