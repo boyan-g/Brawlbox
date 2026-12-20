@@ -59,6 +59,11 @@ export const PHYS = {
   respawnT: 1.6,
   respawnInvuln: 2,
   dmgMul: 1, kbMul: 1, hitstunMul: 1, hitstopMul: 1,
+  // Moving while attacking
+  attackKeep: 0.85,     // share of your running speed kept when a ground attack starts
+  attackFriction: 700,  // braking during ground attacks (was a hard stop); lower = longer slides
+  attackWalk: 0.35,     // share of run speed you can steer with while attacking on the ground
+  lungeMul: 1,          // scales every attack's forward step
   // Match
   gameSpeed: 1,
   itemRate: 1,         // item spawn frequency multiplier (0 = none)

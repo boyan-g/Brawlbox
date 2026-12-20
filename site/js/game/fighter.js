@@ -98,13 +98,21 @@ export function updateFighter(W, f, inp, dt) {
     let target = Math.abs(inp.x) > 0.7 ? Math.sign(inp.x) * PHYS.run : Math.abs(inp.x) > 0.25 ? inp.x * PHYS.run : 0;
     if (ground && ground.sticky) target *= 0.5;
     if (f.state === 'charge') target = f.grounded ? 0 : target * 0.4;
-    if (f.state === 'attack') target = f.grounded ? 0 : target * 0.85;
+    if (f.state === 'attack') {
+      if (f.grounded) {
+        // keep moving a little: steer forward at a walk, backward at half that
+        const walk = (f.atk.def.walk ?? PHYS.attackWalk) * PHYS.run;
+        const sx = Math.abs(inp.x) > 0.25 ? Math.sign(inp.x) : 0;
+        target = sx * walk * (sx === f.face ? 1 : 0.5) * (ground && ground.sticky ? 0.5 : 1);
+      } else target *= 0.85;
+    }
     if (f.wallLockT > 0 && target !== 0 && Math.sign(target) === -f.wallJumpDir) target *= 0.25;
     const ice = ground && ground.friction < 1;
     let acc;
     if (f.grounded) {
       const braking = target === 0 || (f.vx !== 0 && Math.sign(target) !== Math.sign(f.vx));
       acc = braking ? (ice ? PHYS.iceDecel : PHYS.decelGround) : (ice ? PHYS.iceAccel : PHYS.accelGround);
+      if (f.state === 'attack') acc = ice ? Math.min(PHYS.attackFriction, PHYS.iceDecel) : PHYS.attackFriction;   // slide, don't stop dead
     } else acc = target === 0 ? PHYS.decelAir : PHYS.accelAir;
     // keep extra speed from dashes, springs and wall jumps while airborne
     if (!f.grounded && Math.abs(f.vx) > PHYS.run && target !== 0 && Math.sign(target) === Math.sign(f.vx)) acc = 160;
@@ -255,6 +263,7 @@ function startMove(W, f, inp, iy, heavy, charge) {
 }
 
 function startAttack(W, f, def, charge, key, inp) {
+  if (f.grounded && f.state !== 'attack') f.vx *= PHYS.attackKeep;   // carry most of your run into the attack
   f.state = 'attack';
   f.atk = {
     def, key, t: 0, charge, hit: false, queued: false, fired: false, lunged: false, pogoed: false,
@@ -271,7 +280,11 @@ function updateAttack(W, f, inp, dt) {
   if (a.t >= t0 && !a.lunged) {
     a.lunged = true;
     const k = d.heavy ? 1 + 0.3 * (a.charge || 0) : 1;
-    if (d.lunge) f.vx = f.face * d.lunge * k;
+    if (d.lunge) {
+      // step forward, unless you're already moving forward faster than the step
+      const v = d.lunge * k * PHYS.lungeMul;
+      if (!(Math.sign(f.vx) === f.face && Math.abs(f.vx) > v)) f.vx = f.face * v;
+    }
     if (d.hop) { f.vy = -d.hop * f.gdir * k; f.grounded = false; }
     if (d.fire) fireWeapon(W, f, a);
     if (d.shockNow && f.grounded) W.shockwave(f, d.heavy ? 1.3 : 1);

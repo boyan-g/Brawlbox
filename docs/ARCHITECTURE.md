@@ -67,6 +67,14 @@ decisions; Hard is every frame), `attackCD`, `aggro`, `dodge`, `tech` and walkin
 holds after changes with `node tools/sim.mjs 60 3 mix` (currently Hard wins about 95% of three-way matches,
 Normal about 5%, Easy almost never).
 
+## Moving while attacking
+
+Ground attacks don't stop you dead. When one starts you keep `attackKeep` of your speed, then brake at
+`attackFriction` instead of the normal ground braking, and you can steer at `attackWalk` × run speed.
+When the hitbox comes out, `lunge` (per move in `moves.js`, scaled by `lungeMul`) pushes you forward, but only
+if you weren't already moving forward faster. Shooting uses `walk: 0.7`, so you can walk while you fire.
+All four are sliders in the tuning panel's **Attacks** section.
+
 ## Knockback
 
 `launch speed = base + growth × (victim's damage % / 100)`, with `dmg`, `base`, `growth` and the launch angle

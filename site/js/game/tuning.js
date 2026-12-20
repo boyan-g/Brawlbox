@@ -55,6 +55,12 @@ export const TUNING = [
   { group: 'Bounces', key: 'bounceH', label: 'Jelly bounce (minimum)', min: 1, max: 15, step: 0.1, unit: 'tiles', ...height('bounceMin') },
   { group: 'Bounces', key: 'conveyor', label: 'Conveyor speed', min: 0, max: 200, step: 5, unit: 'px/s', ...direct('conveyor') },
 
+  // ---- attacking while moving
+  { group: 'Attacks', key: 'lungeMul', label: 'Attack forward step', min: 0, max: 3, step: 0.05, unit: '×', help: 'How far every attack steps you forward (0 = attacks stay in place)', ...direct('lungeMul') },
+  { group: 'Attacks', key: 'attackKeep', label: 'Momentum kept', min: 0, max: 1, step: 0.05, unit: '×', help: 'Share of your running speed carried into a ground attack', ...direct('attackKeep') },
+  { group: 'Attacks', key: 'attackFriction', label: 'Attack slide braking', min: 100, max: 4000, step: 50, unit: 'px/s²', help: 'Lower = attacks slide further. The old behaviour was about 1900', ...direct('attackFriction') },
+  { group: 'Attacks', key: 'attackWalk', label: 'Walk while attacking', min: 0, max: 1, step: 0.05, unit: '× run', help: 'How fast you can steer forward during a ground attack', ...direct('attackWalk') },
+
   // ---- combat
   { group: 'Combat', key: 'dmgMul', label: 'Damage', min: 0.25, max: 3, step: 0.05, unit: '×', ...direct('dmgMul') },
   { group: 'Combat', key: 'kbMul', label: 'Knockback', min: 0.3, max: 3, step: 0.05, unit: '×', help: 'How far hits send you', ...direct('kbMul') },
