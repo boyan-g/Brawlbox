@@ -1,0 +1,21 @@
+{
+  "default": "Balanced Slow",
+  "presets": {
+    "Balanced Slow": {
+      "run": 152,
+      "accelGround": 2600,
+      "decelGround": 3200,
+      "accelAir": 4000,
+      "decelAir": 900,
+      "gravity": 610,
+      "jumpCut": 0.35,
+      "apexHang": 0.6,
+      "fallGravMul": 1.4,
+      "maxFall": 380,
+      "fastFall": 560,
+      "dashV": 340,
+      "dashT": 0.11,
+      "kbMul": 1.5
+    }
+  }
+}
