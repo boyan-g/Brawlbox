@@ -17,14 +17,44 @@ export function navFor(world) {
   return world._nav;
 }
 
+// Difficulty profiles. Ranges [min, max] are picked at random each time.
+//   think     seconds between route re-plans        react   seconds between fight decisions (0 = every frame)
+//   aggro     chance to take an opening              attackCD pause after an attack
+//   dodge     chance to dash away from an attack     tech / di  chance to tech a launch / drift out of it
+//   heavy / grab / dashIn  how often those get used  speed   walking stick strength (jumps are always full speed)
+//   idle      chance to stop and stand for a moment  itemRange how far it goes for a weapon
+//   mistake   chance to swing from too far away
+export const BOT_LEVELS = {
+  easy: {
+    name: 'Easy', think: [0.35, 0.6], react: [0.3, 0.5], aggro: 0.5, attackCD: [0.6, 1.0],
+    dodge: 0, tech: 0.03, di: 0.15, heavy: 0.08, grab: 0.03, dashIn: 0, rangedCD: [1.2, 2.0],
+    speed: 0.62, idle: 0.2, itemRange: 80, mistake: 0.25,
+  },
+  normal: {
+    name: 'Normal', think: [0.22, 0.38], react: [0.14, 0.24], aggro: 0.75, attackCD: [0.35, 0.6],
+    dodge: 0.12, tech: 0.15, di: 0.4, heavy: 0.2, grab: 0.08, dashIn: 0.04, rangedCD: [0.8, 1.2],
+    speed: 1, idle: 0.05, itemRange: 120, mistake: 0.1,
+  },
+  hard: {
+    name: 'Hard', think: [0.14, 0.26], react: [0, 0], aggro: 1, attackCD: [0.19, 0.41],
+    dodge: 0.16, tech: 0.31, di: 0.62, heavy: 0.3, grab: 0.12, dashIn: 0.019, rangedCD: [0.45, 0.63],
+    speed: 1, idle: 0, itemRange: 150, mistake: 0,
+  },
+};
+export const BOT_LEVEL_KEYS = Object.keys(BOT_LEVELS);
+const rnd = ([a, b]) => a + Math.random() * (b - a);
+
 export class Bot {
-  constructor(id, skill = 0.6) {
-    this.id = id; this.skill = skill;
+  constructor(id, level = 'normal') {
+    this.id = id; this.setLevel(level);
+    this.reactT = 0; this.idleT = 0;
     this.hold = { jump: 0, attack: 0, heavy: 0, dash: 0, item: 0 };
     this.prev = { jump: false, attack: false, heavy: false, dash: false, item: false };
     this.thinkT = 0; this.path = null; this.pathI = 0; this.goal = null; this.targetId = null;
     this.stuckT = 0; this.lastX = 0; this.lastY = 0; this.wander = 0; this.attackCD = 0; this.moveX = 0; this.moveY = 0;
   }
+
+  setLevel(level) { this.level = BOT_LEVELS[level] ? level : 'normal'; this.P = BOT_LEVELS[this.level]; }
 
   press(b, dur = 1 / 60) { if (this.hold[b] <= 0 && !this.prev[b]) this.hold[b] = dur; }
 
@@ -43,30 +73,31 @@ export class Bot {
 
   decide(W, f, dt) {
     const nav = navFor(W);
-    const sk = this.skill;
+    const P = this.P;
     this.attackCD -= dt;
 
     // ---- launched: drift and try to tech
     if (f.state === 'stun') {
-      this.moveX = -Math.sign(f.vx) * (Math.random() < sk ? 1 : 0);
+      if (this.diRoll === undefined) this.diRoll = Math.random() < P.di;
+      this.moveX = this.diRoll ? -Math.sign(f.vx) : 0;
       // one tech attempt per launch, when a surface is close
       if (f.launched && !this.techTried) {
         const ahead = 22;
         const tx = Math.floor((f.cx + Math.sign(f.vx) * ahead) / T), ty = Math.floor((f.cy + Math.sign(f.vy) * ahead * 0.6) / T);
         if (TP[W.level.get(tx, Math.floor(f.cy / T))].solid || TP[W.level.get(Math.floor(f.cx / T), ty)].solid) {
           this.techTried = true;
-          if (Math.random() < sk * 0.5) this.press('jump');
+          if (Math.random() < P.tech) this.press('jump');
         }
       }
       return;
     }
-    this.techTried = false;
+    this.techTried = false; this.diRoll = undefined;
 
     // ---- choose what to do
     if (this.navGen !== W._navGen) { this.navGen = W._navGen; this.thinkT = 0; }
     this.thinkT -= dt;
     if (this.thinkT <= 0) {
-      this.thinkT = 0.1 + (1 - sk) * 0.22 + Math.random() * 0.08;
+      this.thinkT = rnd(P.think);
       this.think(W, f, nav);
     }
     const t = this.targetId != null ? W.get(this.targetId) : null;
@@ -87,10 +118,19 @@ export class Bot {
       return;
     }
 
-    // ---- fight
-    if (t && !t.dead && this.fight(W, f, t)) return;
+    // ---- fight (decisions come at the difficulty's reaction speed)
+    if (f.state === 'attack') return;              // let the attack play out
+    if (t && !t.dead) {
+      if (f.state === 'charge') { this.charge(f, t); return; }
+      this.reactT -= dt;
+      if (this.reactT <= 0) {
+        this.reactT = rnd(P.react);
+        if (this.fight(W, f, t)) return;
+      }
+    } else if (f.state === 'charge') { this.hold.heavy = 0; return; }
 
     // ---- move along the path
+    if (this.idleT > 0) { this.idleT -= dt; return; }
     this.navigate(W, f, nav);
     this.avoidHazards(W, f);
   }
@@ -107,7 +147,7 @@ export class Bot {
     let gx = best ? best.cx : f.cx, gy = best ? best.y + best.h : f.y + f.h;
     // go for weapons when empty-handed
     if (!f.weapon) {
-      let bi = null, bd = 150;
+      let bi = null, bd = this.P.itemRange;
       for (const it of W.items) {
         if (ITEMS[it.type].kind === 'power' && !(it.type === 'heart' && f.pct > 40)) continue;
         const d = Math.hypot(it.x - f.cx, it.y - f.cy);
@@ -116,6 +156,7 @@ export class Bot {
       if (bi) { gx = bi.x + 4; gy = bi.y + bi.h; }
     }
     this.goal = { x: gx, y: gy };
+    if (this.P.idle && Math.random() < this.P.idle) this.idleT = 0.4 + Math.random() * 0.6;
     const from = nearestNode(nav, f.cx, f.y + f.h + 2);
     const to = nearestNode(nav, gx, gy + 2);
     if (from >= 0 && to >= 0) { this.path = findPath(nav, from, to); this.pathI = 1; }
@@ -124,58 +165,59 @@ export class Bot {
   fight(W, f, t) {
     const w = f.weapon && ITEMS[f.weapon.type];
     const dx = t.cx - f.cx, dy = t.cy - f.cy, adx = Math.abs(dx);
-    const sk = this.skill;
+    const P = this.P;
     if (t.invulnT > 0.2) return false;
 
     // dodge an attack that's about to land
-    if (t.state === 'attack' && t.atk && t.atk.t < t.atk.def.start && adx < 26 && Math.abs(dy) < 18 && Math.random() < sk * 0.25) {
+    if (t.state === 'attack' && t.atk && t.atk.t < t.atk.def.start && adx < 26 && Math.abs(dy) < 18 && Math.random() < P.dodge) {
       this.moveX = -Math.sign(dx); this.moveY = -0.6; this.press('dash');
       return true;
     }
-    if (f.state !== 'free' && f.state !== 'charge') return true;
-
-    // holding a heavy charge: release when in range
-    if (f.state === 'charge') {
-      this.moveX = Math.sign(dx) * 0.9;
-      if (adx < 24 || f.chargeT > 0.6) this.hold.heavy = 0; else this.hold.heavy = 0.05;
-      return true;
-    }
+    if (f.state !== 'free') return true;
+    if (Math.random() > P.aggro) return false;     // hesitates this time
 
     if (w && w.kind === 'ranged') {
       if (Math.abs(dy) < 10 && adx < 200 && adx > 20 && this.attackCD <= 0) {
         this.moveX = Math.sign(dx) * 0.5;
         if (f.weapon.type === 'bow' && Math.random() < 0.3) this.press('heavy', 0.4); else this.press('attack');
-        this.attackCD = 0.35 + (1 - sk) * 0.5;
+        this.attackCD = rnd(P.rangedCD);
         return true;
       }
       if (f.weapon.type === 'bombs' && adx < 90 && Math.abs(dy) < 40 && this.attackCD <= 0) {
-        this.moveX = Math.sign(dx); this.press('attack'); this.attackCD = 0.8; return true;
+        this.moveX = Math.sign(dx); this.press('attack'); this.attackCD = rnd(P.rangedCD) + 0.3; return true;
       }
       if (adx < 22 && Math.abs(dy) < 14 && Math.random() < 0.2) { this.moveX = Math.sign(dx); this.press('item'); return true; }
       return false;
     }
 
-    const reach = w ? (f.weapon.type === 'spear' ? 30 : 22) : 15;
+    const reach = (w ? (f.weapon.type === 'spear' ? 30 : 22) : 15) * (Math.random() < P.mistake ? 1.7 : 1);
     if (this.attackCD > 0) return false;
     if (adx < reach && Math.abs(dy) < 14) {
-      this.attackCD = 0.12 + (1 - sk) * 0.35 + Math.random() * 0.1;
-      if (t.pct > 80 && Math.random() < 0.3) { this.moveX = Math.sign(dx); this.press('heavy', 0.25 + Math.random() * 0.3); return true; }
-      if (!w && adx < 12 && Math.random() < 0.12) { this.moveX = Math.sign(dx); this.press('item'); return true; }
+      this.attackCD = rnd(P.attackCD);
+      if (t.pct > 80 && Math.random() < P.heavy) { this.moveX = Math.sign(dx); this.press('heavy', 0.25 + Math.random() * 0.3); return true; }
+      if (!w && adx < 12 && Math.random() < P.grab) { this.moveX = Math.sign(dx); this.press('item'); return true; }
       this.moveX = adx > 7 || Math.random() < 0.5 ? Math.sign(dx) : 0;
       if (!f.grounded && dy > 6) this.moveY = 1;
       this.press('attack');
       return true;
     }
     if (adx < reach && dy < -12 && dy > -38) {
-      this.attackCD = 0.2 + (1 - sk) * 0.3;
+      this.attackCD = rnd(P.attackCD) + 0.05;
       if (f.grounded && dy < -18) this.press('jump', 0.12);
       else { this.moveY = -1; this.press('attack'); }
       return true;
     }
-    if (!f.grounded && dy > 8 && dy < 40 && adx < 12) { this.moveY = 1; this.press('attack'); this.attackCD = 0.25; return true; }
+    if (!f.grounded && dy > 8 && dy < 40 && adx < 12) { this.moveY = 1; this.press('attack'); this.attackCD = rnd(P.attackCD); return true; }
     // close the gap with a dash sometimes
-    if (adx > 40 && adx < 110 && Math.abs(dy) < 12 && f.grounded && Math.random() < sk * 0.03) { this.moveX = Math.sign(dx); this.press('dash'); return true; }
+    if (adx > 40 && adx < 110 && Math.abs(dy) < 12 && f.grounded && Math.random() < P.dashIn) { this.moveX = Math.sign(dx); this.press('dash'); return true; }
     return false;
+  }
+
+  // holding a heavy charge: release when in range
+  charge(f, t) {
+    const dx = t.cx - f.cx;
+    this.moveX = Math.sign(dx) * 0.9;
+    if (Math.abs(dx) < 24 || f.chargeT > 0.6) this.hold.heavy = 0; else this.hold.heavy = 0.05;
   }
 
   navigate(W, f, nav) {
@@ -184,7 +226,7 @@ export class Bot {
     if (!this.path || this.pathI >= this.path.length) {
       // no path or arrived: approach directly
       const dx = goal.x - f.cx;
-      this.moveX = Math.abs(dx) > 4 ? Math.sign(dx) : 0;
+      this.moveX = Math.abs(dx) > 4 ? Math.sign(dx) * (f.grounded ? this.P.speed : 1) : 0;
       if (goal.y < f.y - 12 && f.grounded) this.press('jump', 0.3);
       else if (goal.y < f.y - 12 && f.vy > -30 && f.airJumps > 0) this.press('jump', 0.25);
       return;
@@ -201,7 +243,8 @@ export class Bot {
     const type = edge ? edge.type : 'walk';
     const tx = n.x * T + 5, ty = n.y * T;
     const dx = tx - f.cx, feet = f.gdir > 0 ? f.y + f.h : f.y, rise = feet - ty;
-    this.moveX = Math.abs(dx) > 2 ? Math.sign(dx) : 0;
+    const walking = f.grounded && (type === 'walk' || type === 'drop') && !this.atEdge(W, f, Math.sign(dx));
+    this.moveX = Math.abs(dx) > 2 ? Math.sign(dx) * (walking ? this.P.speed : 1) : 0;
 
     if (type === 'through') { this.moveY = 1; if (f.grounded) this.press('jump'); return; }
     if (type === 'drop') return;
@@ -238,7 +281,7 @@ export class Bot {
       }
     }
     if (!this.moveX) return;
-    const x = Math.floor((f.cx + this.moveX * 9) / T);
+    const x = Math.floor((f.cx + Math.sign(this.moveX) * 9) / T);
     for (let y = Math.floor((f.y + f.h) / T); y <= Math.floor((f.y + f.h) / T) + 3; y++) {
       const p = TP[W.level.get(x, y)];
       if (p.lava || p.spike === 'u') { this.press('jump', 0.3); return; }

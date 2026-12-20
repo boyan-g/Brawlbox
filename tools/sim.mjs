@@ -1,16 +1,19 @@
 // Headless test: generates levels and runs CPU-only matches in Node.
 //   node tools/sim.mjs            -> 20 matches of 4 bots, prints stats
 //   node tools/sim.mjs 50 6       -> 50 matches of 6 bots
+//   node tools/sim.mjs 30 4 easy  -> CPU level: easy | normal | hard | mix (mix = levels take turns, reports wins per level)
 // Checks for crashes, NaN positions, fighters stuck in walls, and reports how KOs happen.
 
 import { generate, THEME_KEYS } from '../site/js/game/gen.js';
 import { World } from '../site/js/game/world.js';
-import { Bot } from '../site/js/game/bot.js';
+import { Bot, BOT_LEVEL_KEYS } from '../site/js/game/bot.js';
 import { STEP } from '../site/js/game/const.js';
 import { embedded } from '../site/js/game/physics.js';
 
 const matches = +process.argv[2] || 20;
 const players = +process.argv[3] || 4;
+const levelArg = process.argv[4] || 'hard';
+const wins = {}, entries = {};
 const maxSecs = 240;
 
 let totalKO = 0, koPct = [], causes = {}, durations = [], timeouts = 0, problems = 0, events = {};
@@ -20,7 +23,12 @@ for (let m = 0; m < matches; m++) {
   const level = generate(seed);
   const W = new World(level, { mode: 'match', stocks: 3, items: true });
   const bots = [];
-  for (let i = 0; i < players; i++) { W.addFighter(i + 1, i, 'CPU' + (i + 1), i); bots.push(new Bot(i + 1, 0.4 + Math.random() * 0.5)); }
+  const levelOf = {};
+  for (let i = 0; i < players; i++) {
+    const lv = levelArg === 'mix' ? BOT_LEVEL_KEYS[(i + m) % BOT_LEVEL_KEYS.length] : levelArg;
+    W.addFighter(i + 1, i, 'CPU' + (i + 1), i); bots.push(new Bot(i + 1, lv));
+    levelOf[i + 1] = lv; entries[lv] = (entries[lv] || 0) + 1;
+  }
   const byId = new Map(bots.map(b => [b.id, b]));
   let frames = 0;
   const pctBefore = new Map();
@@ -40,6 +48,7 @@ for (let m = 0; m < matches; m++) {
     }
   }
   if (!W.over) timeouts++;
+  else if (W.winnerId != null) wins[levelOf[W.winnerId]] = (wins[levelOf[W.winnerId]] || 0) + 1;
   durations.push(frames / 60);
 }
 koPct.sort((a, b) => a - b);
@@ -49,4 +58,5 @@ console.log('match length (s): avg', (durations.reduce((a, b) => a + b, 0) / dur
 console.log('KOs', totalKO, 'by cause', causes);
 console.log('damage % at KO: 25th', q(0.25), 'median', q(0.5), '75th', q(0.75));
 console.log('events', events);
+if (levelArg === 'mix') for (const k of BOT_LEVEL_KEYS) console.log(`${k}: won ${wins[k] || 0} of ${matches} matches (${entries[k] || 0} fighters entered)`);
 console.log(problems ? `PROBLEMS: ${problems}` : 'no problems found');

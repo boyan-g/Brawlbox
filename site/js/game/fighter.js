@@ -76,7 +76,7 @@ export function updateFighter(W, f, inp, dt) {
   // ---- actions
   if (f.state === 'stun') {
     // Tech: press jump or dash just before hitting a surface. Mashing doesn't work (lockout).
-    if ((inp.jumpP || inp.dashP) && f.techLock <= 0) { f.techT = 0.22; f.techLock = 0.6; }
+    if ((inp.jumpP || inp.dashP) && f.techLock <= 0) { f.techT = PHYS.techWindow; f.techLock = Math.max(0.6, PHYS.techWindow + 0.3); }
   } else {
     if (inp.jumpP) f.bufT = PHYS.buffer; else f.bufT -= dt;
     combatInput(W, f, inp, iy, dt);
@@ -144,8 +144,8 @@ export function updateFighter(W, f, inp, dt) {
     let g = PHYS.gravity * zf.gmul;
     let maxFall = PHYS.maxFall * (zf.gmul < 1 ? 0.6 : 1);
     if (stunned && f.launched) g *= PHYS.launchGrav;
-    else if (f.jumpHeld && Math.abs(f.vy) < 50) g *= 0.55;   // a little hang at the top of a jump
-    else if (f.vy * gd > 0) g *= 1.15;
+    else if (f.jumpHeld && Math.abs(f.vy) < 50) g *= PHYS.apexHang;   // a little hang at the top of a jump
+    else if (f.vy * gd > 0) g *= PHYS.fallGravMul;
     if (!stunned && f.state !== 'attack') {
       if (!f.grounded && f.wallDir !== 0 && inp.x * f.wallDir > 0.3 && f.vy * gd > 0 && f.state === 'free') {
         maxFall = PHYS.wallSlide; f.sliding = true; f.face = -f.wallDir;

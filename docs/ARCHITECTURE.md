@@ -15,6 +15,7 @@ site/js/input.js         phone / keyboard / gamepad input -> one input format
 site/js/render.js        pixel renderer: themes, tiles, fighters, weapons, effects
 site/js/sprites.js       pixel-art sprites as text (weapons, items)
 site/js/sfx.js           synthesized sound effects (no audio files)
+site/js/tuner.js         tuning panel UI (sliders, presets, hitbox view)
 
 site/js/game/            the game itself; no browser APIs, so it also runs in Node
   const.js               sizes, colours, all movement and knockback tuning (PHYS)
@@ -28,6 +29,7 @@ site/js/game/            the game itself; no browser APIs, so it also runs in No
   nav.js                 reachability graph (level validation, CPU pathing)
   bot.js                 CPU fighters
   rng.js                 seeded random numbers
+  tuning.js              the tuning panel's settings and presets
 ```
 
 ## The loop
@@ -48,6 +50,22 @@ Tiles are 10×10 pixels; a level is 48×25 tiles (480×250 pixels) plus a 20 px 
 All the feel numbers are in `PHYS` in `const.js`: run speed, jump heights, coyote and buffer times, wall jump,
 dash, gravity, and for combat `koSpeed` (how hard a slam must be to KO), `techMul`, `launchGrav`, `launchDecay`.
 After changing knockback, run `node tools/sim.mjs 30 4` and look at "damage % at KO" (currently a median of about 160%).
+
+## The tuning panel
+
+`site/js/game/tuning.js` lists every slider: its range and step, and how it reads and writes `PHYS`. Jumps,
+springs, pogo, wall jumps and jelly are shown as **heights in tiles** and turned into launch speeds using
+gravity, so changing gravity changes airtime but not jump height. To add a slider, add `PHYS.yourValue` in
+`const.js`, make the game read `PHYS.yourValue` where it's used, and add an entry to `TUNING`.
+Presets only store the values that differ from default, so older presets keep working when new sliders are added.
+`site/js/tuner.js` is the panel UI. Settings are saved in the browser's localStorage (`bb.tuning`, `bb.presets`).
+
+## CPU difficulty
+
+`BOT_LEVELS` in `bot.js` holds the three profiles. The biggest differences are `react` (time between fight
+decisions; Hard is every frame), `attackCD`, `aggro`, `dodge`, `tech` and walking `speed`. Check the order still
+holds after changes with `node tools/sim.mjs 60 3 mix` (currently Hard wins about 95% of three-way matches,
+Normal about 5%, Easy almost never).
 
 ## Knockback
 

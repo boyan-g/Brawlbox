@@ -3,13 +3,14 @@
 import { generate, THEMES, THEME_KEYS } from './game/gen.js';
 import { randomSeed } from './game/rng.js';
 import { World } from './game/world.js';
-import { Bot } from './game/bot.js';
-import { STEP, COLORS, MAX_PLAYERS, VW, LH } from './game/const.js';
+import { Bot, BOT_LEVELS } from './game/bot.js';
+import { STEP, COLORS, MAX_PLAYERS, VW, LH, PHYS } from './game/const.js';
 import { ITEMS } from './game/moves.js';
 import { Renderer } from './render.js';
 import { Sfx } from './sfx.js';
 import { HostNet, newRoomCode } from './net.js';
 import { InputState, KeyboardInput, GamepadInputs } from './input.js';
+import { initTuner } from './tuner.js';
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -27,7 +28,7 @@ export function startHost({ local, base }) {
 
   const S = {
     code, phase: 'lobby', players: [], nextFid: 1,
-    settings: Object.assign({ stocks: 3, items: true, theme: 'random' }, store.get('settings', {})),
+    settings: Object.assign({ stocks: 3, items: true, theme: 'random', cpu: 'normal' }, store.get('settings', {})),
     level: null, world: null, countdown: 0, slowmo: 0, overT: 0, eliminated: [],
   };
   const fidMap = new Map(), cidMap = new Map();
@@ -76,14 +77,14 @@ export function startHost({ local, base }) {
   function addToWorld(p) {
     const slot = S.players.filter(q => !q.waiting).indexOf(p);
     S.world.addFighter(p.fid, p.color, p.name, Math.max(0, slot));
-    if (p.kind === 'bot') p.bot = new Bot(p.fid, p.skill);
+    if (p.kind === 'bot') p.bot = new Bot(p.fid, S.settings.cpu);
   }
   const leader = () => S.players.find(p => p.kind === 'pad' && p.online) || null;
 
   function addBot() {
     if (S.players.length >= MAX_PLAYERS) return toast('Room is full (8)');
     const n = S.players.filter(p => p.kind === 'bot').length + 1;
-    addPlayer({ kind: 'bot', name: 'CPU ' + n, skill: 0.45 + Math.random() * 0.35 });
+    addPlayer({ kind: 'bot', name: 'CPU ' + n });
   }
   function removeBot() {
     const bots = S.players.filter(p => p.kind === 'bot');
@@ -152,6 +153,7 @@ export function startHost({ local, base }) {
     if (e.code === 'KeyN' && S.phase === 'lobby') { newLevel(); enterLobby(); }
     if (e.code === 'KeyB' && S.phase === 'lobby') addBot();
     if (e.code === 'KeyF') toggleFullscreen();
+    if (e.code === 'KeyT') tuner.toggle();
     if (e.code === 'KeyM') { sfx.muted = !sfx.muted; toast(sfx.muted ? 'Sound off' : 'Sound on'); }
     if (e.code === 'Escape' && S.phase !== 'lobby') enterLobby();
     if (e.code === 'Tab' && S.phase === 'lobby') { e.preventDefault(); $('#lobby').classList.toggle('mini'); }
@@ -240,6 +242,16 @@ export function startHost({ local, base }) {
   $('#stockPlus').addEventListener('click', () => { S.settings.stocks = Math.min(9, S.settings.stocks + 1); saveSettings(); updateLobby(); });
   $('#itemsOn').checked = S.settings.items;
   $('#itemsOn').addEventListener('change', () => { S.settings.items = $('#itemsOn').checked; S.world.itemsOn = S.settings.items; saveSettings(); });
+  const cpuSel = $('#cpuSel');
+  cpuSel.innerHTML = Object.keys(BOT_LEVELS).map(k => `<option value="${k}">CPU: ${BOT_LEVELS[k].name}</option>`).join('');
+  if (!BOT_LEVELS[S.settings.cpu]) S.settings.cpu = 'normal';
+  cpuSel.value = S.settings.cpu;
+  cpuSel.addEventListener('change', () => {
+    S.settings.cpu = cpuSel.value; saveSettings();
+    for (const p of S.players) if (p.bot) p.bot.setLevel(S.settings.cpu);
+    buildHud(); cpuSel.blur(); toast('CPU difficulty: ' + BOT_LEVELS[S.settings.cpu].name);
+  });
+  $('#btnTuning').addEventListener('click', () => { tuner.toggle(); $('#btnTuning').blur(); });
   $('#btnBot').addEventListener('click', addBot);
   $('#btnBotRemove').addEventListener('click', removeBot);
   $('#btnStart').addEventListener('click', startMatch);
@@ -263,7 +275,7 @@ export function startHost({ local, base }) {
     const list = S.players.filter(p => !p.waiting);
     hud.innerHTML = list.map(p => `
       <div class="card" data-fid="${p.fid}" style="--c:${COLORS[p.color].main};--cd:${COLORS[p.color].dark}">
-        <div class="nm">${esc(p.name)}${p.kind === 'bot' ? ' <i>CPU</i>' : ''}${leader() === p ? ' <i class="lead">★</i>' : ''}</div>
+        <div class="nm">${esc(p.name)}${p.kind === 'bot' ? ` <i>${BOT_LEVELS[S.settings.cpu].name}</i>` : ''}${leader() === p ? ' <i class="lead">★</i>' : ''}</div>
         <div class="pc"><b>0</b><small>%</small></div>
         <div class="st"></div>
         <div class="wp"></div>
@@ -373,6 +385,7 @@ export function startHost({ local, base }) {
       if (S.countdown <= 0) { S.phase = 'match'; S.world.locked = false; showBanner('FIGHT!'); sfx.play('go'); setTimeout(() => { if (S.phase === 'match') hideBanner(); }, 800); broadcastStatus(); }
     }
     if (S.slowmo > 0) { S.slowmo -= dt; dt *= 0.3; }
+    dt *= PHYS.gameSpeed;
     if (S.phase === 'over') { S.overT -= realDt; if (S.overT <= 0) endMatch(); }
     if (S.phase !== 'results') {
       acc += dt;
@@ -400,8 +413,11 @@ export function startHost({ local, base }) {
   }
 
   // ---- layout: fit a 16:9 stage, 1 game pixel = --px
+  const tuner = initTuner({ renderer, toast, onToggle: () => layout() });
   function layout() {
-    const s = Math.min(innerWidth / VW, innerHeight / 270);
+    const tw = tuner.width();
+    $('#host').style.paddingRight = tw + 'px';
+    const s = Math.min((innerWidth - tw) / VW, innerHeight / 270);
     const stage = $('#stage');
     stage.style.width = Math.floor(VW * s) + 'px'; stage.style.height = Math.floor(270 * s) + 'px';
     stage.style.setProperty('--px', s + 'px');
@@ -422,7 +438,7 @@ export function startHost({ local, base }) {
   requestAnimationFrame(frame);
 
   // exposed for testing and the future editor
-  window.BB = { S, renderer, startMatch, newLevel, enterLobby, addBot, sfx, tick: (dt) => advance(dt), pause: (v) => { paused = v; } };
+  window.BB = { S, renderer, startMatch, newLevel, enterLobby, addBot, sfx, tuner, tick: (dt) => advance(dt), pause: (v) => { paused = v; } };
 }
 
 // ---- helpers

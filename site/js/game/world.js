@@ -113,21 +113,21 @@ export class World {
     const c = spec.heavy ? (charge || 0) : 0;
     const dmgMul = spec.heavy ? 0.75 + 0.75 * c : 1;
     const kbMul = spec.heavy ? 0.7 + 0.6 * c : 1;
-    const dmg = Math.max(1, Math.round(spec.dmg * dmgMul));
+    const dmg = Math.max(1, Math.round(spec.dmg * dmgMul * PHYS.dmgMul));
     v.pct = Math.min(999, v.pct + dmg);
-    let speed = spec.base + spec.growth * kbMul * (v.pct / 100);
+    let speed = (spec.base + spec.growth * kbMul * (v.pct / 100)) * PHYS.kbMul;
     let [dx, dy] = dir;
     const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m;
     if (v.grounded && dy * v.gdir > 0.2) { dy = -dy * 0.6; speed *= 0.7; }   // spiking a grounded fighter pops them up
     v.vx = dx * speed; v.vy = dy * speed;
     v.state = 'stun'; v.atk = null; v.chargeT = 0; v.dashT = 0; v.dive = false;
-    v.stunT = 0.1 + speed * 0.00095;
+    v.stunT = (0.1 + speed * 0.00095) * PHYS.hitstunMul;
     v.launched = speed > PHYS.tumbleMin; v.launchSpeed = speed;
     v.grounded = false; v.onMover = null; v.techT = 0;
     if (att && att !== v) { v.lastHitBy = att.id; att.dmgDealt += dmg; }
     v.lastHitT = this.time;
     v.hurtFlash = 0.2;
-    this.freeze = Math.max(this.freeze, Math.min(0.15, 0.02 + dmg * 0.0045 + (speed > 400 ? 0.03 : 0)));
+    this.freeze = Math.max(this.freeze, Math.min(0.15, 0.02 + dmg * 0.0045 + (speed > 400 ? 0.03 : 0)) * PHYS.hitstopMul);
     if (speed > 300) this.shake(Math.min(5, speed / 140), 0.25);
     this.emit('hit', { x: v.cx, y: v.cy, speed, dmg, att: att ? att.id : null, vic: v.id, heavy: !!spec.heavy });
     this.puff(v.cx, v.cy, 6 + Math.min(14, dmg), { c: '#fff7c2', sp: 90 + speed * 0.3, life: 0.25 });
@@ -389,7 +389,10 @@ export class World {
     const L = this.level;
     if (this.itemsOn && !this.locked) {
       this.itemT -= dt;
-      if (this.itemT <= 0) { this.itemT = 6 + Math.random() * 5; if (this.items.length < 3) this.spawnItem(); }
+      if (this.itemT <= 0) {
+        this.itemT = PHYS.itemRate > 0 ? (6 + Math.random() * 5) / PHYS.itemRate : 1;
+        if (PHYS.itemRate > 0 && this.items.length < PHYS.maxItems) this.spawnItem();
+      }
     }
     for (let k = this.items.length - 1; k >= 0; k--) {
       const it = this.items[k];

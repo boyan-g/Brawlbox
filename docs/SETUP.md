@@ -69,8 +69,19 @@ If you ever sign the app with a different key, put that key's SHA-256 fingerprin
 
 Click or press a key on the big screen once to turn the sound on (browsers block sound until you interact).
 
-Big-screen keys: **Enter** start / next level · **N** new level · **B** add CPU · **Tab** hide the lobby panels ·
-**F** fullscreen · **M** sound on/off · **Esc** back to the lobby.
+Big-screen keys: **Enter** start / next level · **N** new level · **B** add CPU · **T** tuning panel ·
+**Tab** hide the lobby panels · **F** fullscreen · **M** sound on/off · **Esc** back to the lobby.
+
+CPU difficulty (Easy / Normal / Hard) is the drop-down next to **+ CPU**.
+
+### Tuning panel
+
+Press **T** to open it. Every slider changes the game straight away, even mid-match, and your settings are
+remembered on that computer. The **↺** next to a setting puts it back to default.
+- **Save as…** keeps the current settings as a named preset. **Load** brings one back. **Delete** removes it.
+- **Copy settings** gives you a short text code of everything you changed. Paste it into **Paste settings**
+  on another computer, or send it to me and I can make it the new default.
+- **Show hitboxes** draws fighter bodies (green, blue while invincible), attack boxes (red), projectiles and items.
 
 Address options: `?host&bots=3` starts with 3 CPU fighters, `?host&level=frost-K7F2Q` loads a level by code.
 
@@ -95,6 +106,8 @@ Headless checks (Node 22 or newer):
 
 ```
 node tools/sim.mjs 20 4        # 20 CPU-only matches with 4 fighters: crashes, stuck fighters, how KOs happen
+node tools/sim.mjs 30 4 easy   # same with Easy CPUs (easy | normal | hard)
+node tools/sim.mjs 60 3 mix    # Easy vs Normal vs Hard: how many matches each level wins
 node tools/print-level.mjs K7F2Q frost-AB12    # print levels as text
 python3 tools/make_icons.py    # rebuild the app and site icons
 ```

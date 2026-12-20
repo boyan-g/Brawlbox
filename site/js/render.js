@@ -316,6 +316,7 @@ export class Renderer {
     this.world = null; this.version = -1; this.dyn = [];
     this.trails = new Map();
     this.flashT = 0; this.time = 0;
+    this.debug = { hitboxes: false };
   }
   flash(t = 0.08) { this.flashT = t; }
 
@@ -352,10 +353,26 @@ export class Renderer {
     for (const f of W.fighters) if (!f.dead) this.drawFighter(c, f, W, t);
     for (const p of W.projectiles) this.drawProjectile(c, p, t);
     this.drawParticles(c, W);
+    if (this.debug.hitboxes) this.drawHitboxes(c, W);
     c.restore();
     // HUD strip background
     rect(c, 0, LH, VW, VH - LH, '#0d0b14'); rect(c, 0, LH, VW, 1, '#2a2638');
     if (this.flashT > 0) { this.flashT -= dt; c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(0, 0, VW, LH); }
+  }
+
+  // Debug view: fighter bodies (green, blue while invincible), live attack boxes (red), projectiles (yellow), items (cyan)
+  drawHitboxes(c, W) {
+    const box = (r, col) => {
+      const x = Math.round(r.x), y = Math.round(r.y), w = Math.max(1, Math.round(r.w)), h = Math.max(1, Math.round(r.h));
+      c.fillStyle = col; c.fillRect(x, y, w, 1); c.fillRect(x, y + h - 1, w, 1); c.fillRect(x, y, 1, h); c.fillRect(x + w - 1, y, 1, h);
+    };
+    for (const f of W.fighters) {
+      if (f.dead) continue;
+      box(f, f.invulnT > 0 ? '#4aa8ff' : '#4dff6a');
+      if (f.state === 'attack' && f.atk && f.atk.box) { c.globalAlpha = 0.3; rect(c, f.atk.box.x, f.atk.box.y, f.atk.box.w, f.atk.box.h, '#ff2a2a'); c.globalAlpha = 1; box(f.atk.box, '#ff2a2a'); }
+    }
+    for (const p of W.projectiles) box(p, '#ffe14a');
+    for (const it of W.items) box(it, '#3ff0ff');
   }
 
   drawZones(c, W, t) {

@@ -51,10 +51,11 @@
         <div class="row"><button id="btnNewLevel">New level</button><select id="themeSel"></select></div>
         <div class="row"><span>Lives</span><button id="stockMinus" class="sq">−</button><b id="stocks">3</b><button id="stockPlus" class="sq">+</button>
           <label class="chk"><input type="checkbox" id="itemsOn" checked> Items</label></div>
-        <div class="row"><span id="playerCount"></span><button id="btnBot">+ CPU</button><button id="btnBotRemove">− CPU</button></div>
+        <div class="row"><span id="playerCount"></span></div>
+        <div class="row"><button id="btnBot">+ CPU</button><button id="btnBotRemove">− CPU</button><select id="cpuSel"></select></div>
         <button id="btnStart" class="big">Start match</button>
-        <div class="row"><button id="btnFull" class="ghost">Fullscreen</button></div>
-        <div class="tiny muted">Keyboard: arrows/WASD · Space jump · J attack · K heavy · L dash · H throw. Gamepads: press any button. Enter start · N new level · B add CPU · Tab hide</div>
+        <div class="row"><button id="btnFull" class="ghost">Fullscreen</button><button id="btnTuning" class="ghost">Tuning (T)</button></div>
+        <div class="tiny muted">Keyboard: arrows/WASD · Space jump · J attack · K heavy · L dash · H throw. Gamepads: press any button. Enter start · N new level · B add CPU · T tuning · Tab hide</div>
       </div>
     </div>
     <div id="joinCorner" class="hidden"></div>
@@ -69,6 +70,7 @@
       </div>
     </div>
   </div>
+  <div id="tuner" class="hidden"></div>
 </section>
 
 <!-- ============ PAD (phone controller) ============ -->

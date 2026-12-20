@@ -37,6 +37,8 @@ export const PHYS = {
   djumpV: 265,         // +~3.5 tiles
   airJumps: 1,
   jumpCut: 0.45,       // releasing jump early cuts upward speed
+  apexHang: 0.55,      // gravity multiplier at the top of a held jump
+  fallGravMul: 1.15,   // gravity multiplier while falling
   coyote: 0.09,        // can still jump this long after leaving a ledge
   buffer: 0.11,        // jump pressed this early before landing still counts
   wallSlide: 60,
@@ -50,9 +52,17 @@ export const PHYS = {
   // Knockback
   koSpeed: 360,        // slamming into a surface faster than this while launched = KO
   techMul: 1.35,       // a tech survives impacts up to koSpeed * techMul
+  techWindow: 0.22,    // a tech press counts this long before impact
   launchGrav: 0.5,     // gravity multiplier while launched
   launchDecay: 250,    // launch speed lost per second (horizontal)
   tumbleMin: 230,      // launches faster than this tumble
   respawnT: 1.6,
   respawnInvuln: 2,
+  dmgMul: 1, kbMul: 1, hitstunMul: 1, hitstopMul: 1,
+  // Match
+  gameSpeed: 1,
+  itemRate: 1,         // item spawn frequency multiplier (0 = none)
+  maxItems: 3,
 };
+// Everything above can be changed live from the tuning panel (js/game/tuning.js).
+// PHYS is a shared object, so code must read PHYS.x when it needs it, not copy values at load time.
