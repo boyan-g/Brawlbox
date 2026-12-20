@@ -59,6 +59,8 @@ export const TUNING = [
   { group: 'Attacks', key: 'lungeMul', label: 'Attack forward step', min: 0, max: 3, step: 0.05, unit: '×', help: 'How far every attack steps you forward (0 = attacks stay in place)', ...direct('lungeMul') },
   { group: 'Attacks', key: 'attackKeep', label: 'Momentum kept', min: 0, max: 1, step: 0.05, unit: '×', help: 'Share of your running speed carried into a ground attack', ...direct('attackKeep') },
   { group: 'Attacks', key: 'attackFriction', label: 'Attack slide braking', min: 100, max: 4000, step: 50, unit: 'px/s²', help: 'Lower = attacks slide further. The old behaviour was about 1900', ...direct('attackFriction') },
+  { group: 'Attacks', key: 'atkSize', label: 'Attack size', min: 50, max: 250, step: 5, unit: '%', help: 'Size of every melee hitbox, growing outward from the fighter. Bigger = longer reach', get: () => PHYS.atkSize * 100, set: (v) => { PHYS.atkSize = v / 100; } },
+  { group: 'Attacks', key: 'hurtSize', label: 'Hurtbox size', min: 50, max: 250, step: 5, unit: '%', help: 'How big a target fighters are for hits and projectiles. Doesn\'t change how they fit through gaps', get: () => PHYS.hurtSize * 100, set: (v) => { PHYS.hurtSize = v / 100; } },
   { group: 'Attacks', key: 'attackWalk', label: 'Walk while attacking', min: 0, max: 1, step: 0.05, unit: '× run', help: 'How fast you can steer forward during a ground attack', ...direct('attackWalk') },
 
   // ---- combat

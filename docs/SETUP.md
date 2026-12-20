@@ -129,6 +129,7 @@ node tools/sim.mjs 20 4        # 20 CPU-only matches with 4 fighters: crashes, s
 node tools/sim.mjs 30 4 easy   # same with Easy CPUs (easy | normal | hard)
 node tools/sim.mjs 60 3 mix    # Easy vs Normal vs Hard: how many matches each level wins
 node tools/sim.mjs 12 6 normal large   # 6 Normal CPUs in Large arenas (normal | large | huge)
+BB_TUNE='{"atkSize":1.5}' node tools/sim.mjs 12 4   # same with tuning values changed (PHYS names, not %)
 node tools/print-level.mjs large-K7F2Q # print a Large level
 node tools/print-level.mjs K7F2Q frost-AB12    # print levels as text
 python3 tools/make_icons.py    # rebuild the app and site icons

@@ -88,6 +88,16 @@ When the hitbox comes out, `lunge` (per move in `moves.js`, scaled by `lungeMul`
 if you weren't already moving forward faster. Shooting uses `walk: 0.7`, so you can walk while you fire.
 All four are sliders in the tuning panel's **Attacks** section.
 
+## Hitbox sizes
+
+Every move's hitbox is `box: [x, y, w, h]` in `moves.js`, relative to the fighter's centre. `PHYS.atkSize`
+(**Attack size**) scales all four numbers in `World.attackBox`, so boxes grow outward from the fighter and reach
+further; the ground-pound shockwave and the slash effects scale with it. `PHYS.hurtSize` (**Hurtbox size**) scales
+the box fighters get hit in (`hurtBox()` in `physics.js`) around their centre. It's used for melee hits,
+projectiles, shockwaves and explosions, but not for collision with the level, so fighters still fit the same gaps.
+Bots scale their attack range with both. With **Show hitboxes** on, the green box is the hurtbox and a faint white
+box shows the body when the two differ.
+
 ## Arena sizes
 
 `ARENAS` in `const.js` lists the sizes (Normal 48×25, Large 64×34, Huge 80×43 tiles). Each is 16:9 including the

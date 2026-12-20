@@ -8,9 +8,11 @@
 import { generate, THEME_KEYS } from '../site/js/game/gen.js';
 import { World } from '../site/js/game/world.js';
 import { Bot, BOT_LEVEL_KEYS } from '../site/js/game/bot.js';
-import { STEP } from '../site/js/game/const.js';
+import { STEP, PHYS } from '../site/js/game/const.js';
 import { embedded } from '../site/js/game/physics.js';
 
+// BB_TUNE='{"atkSize":2}' overrides PHYS values for the run
+if (process.env.BB_TUNE) Object.assign(PHYS, JSON.parse(process.env.BB_TUNE));
 const matches = +process.argv[2] || 20;
 const players = +process.argv[3] || 4;
 const levelArg = process.argv[4] || 'hard';

@@ -72,6 +72,8 @@ export const PHYS = {
   attackFriction: 700,  // braking during ground attacks (was a hard stop); lower = longer slides
   attackWalk: 0.35,     // share of run speed you can steer with while attacking on the ground
   lungeMul: 1,          // scales every attack's forward step
+  atkSize: 1,           // scales every melee hitbox outward from the fighter (and the stomp shockwave)
+  hurtSize: 1,          // scales the box you get hit in, around the fighter's centre (not the body that collides with walls)
   hpRange: 180,         // damage % at which the health bar (and the HUD face) is empty
   // Match
   gameSpeed: 1,

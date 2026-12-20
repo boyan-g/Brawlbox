@@ -1,7 +1,7 @@
 // CPU fighter. Produces the same input objects a phone does, so it plays by the same rules.
 // Uses the nav graph to get around and simple heuristics to fight.
 
-import { T } from './const.js';
+import { T, PHYS } from './const.js';
 import { TP } from './tiles.js';
 import { buildNav, nearestNode, findPath } from './nav.js';
 import { ITEMS } from './moves.js';
@@ -190,7 +190,7 @@ export class Bot {
       return false;
     }
 
-    const reach = (w ? (f.weapon.type === 'spear' ? 30 : 22) : 15) * (Math.random() < P.mistake ? 1.7 : 1);
+    const reach = ((w ? (f.weapon.type === 'spear' ? 30 : 22) : 15) * PHYS.atkSize + 4 * (PHYS.hurtSize - 1)) * (Math.random() < P.mistake ? 1.7 : 1);
     if (this.attackCD > 0) return false;
     if (adx < reach && Math.abs(dy) < 14) {
       this.attackCD = rnd(P.attackCD);

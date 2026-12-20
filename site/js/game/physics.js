@@ -1,7 +1,7 @@
 // Box-vs-tile movement. Boxes are { x, y, w, h } with x/y the top-left corner, in pixels.
 // Moves in steps of at most 4 px so nothing tunnels through a 10 px tile.
 
-import { T } from './const.js';
+import { T, PHYS } from './const.js';
 import { TP, TL } from './tiles.js';
 
 const EPS = 0.001;
@@ -104,4 +104,11 @@ export function wallContact(L, e, prefer) {
 }
 
 export const rectsOverlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+// The box a fighter gets hit in: the body, scaled by PHYS.hurtSize around its centre.
+export const hurtBox = (f) => {
+  const s = PHYS.hurtSize;
+  if (s === 1) return f;
+  const w = f.w * s, h = f.h * s;
+  return { x: f.x + (f.w - w) / 2, y: f.y + (f.h - h) / 2, w, h };
+};
 export const approach = (v, target, amount) => v < target ? Math.min(v + amount, target) : Math.max(v - amount, target);

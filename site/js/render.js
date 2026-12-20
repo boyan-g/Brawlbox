@@ -6,6 +6,7 @@ import { T, W as LW, VW, LH, VH, COLORS, PHYS } from './game/const.js';
 import { TL, TP } from './game/tiles.js';
 import { makeRng } from './game/rng.js';
 import { ITEMS } from './game/moves.js';
+import { hurtBox } from './game/physics.js';
 import { spriteCanvas, drawSprite } from './sprites.js';
 
 export const THEME_PAL = {
@@ -444,6 +445,8 @@ export class Renderer {
       this.slashed.set(a, a.t);
       const fx = slashFor(d, f.weapon ? f.weapon.type : null);
       if (!fx) continue;
+      const s = PHYS.atkSize;
+      if (s !== 1) { for (const k of ['cx', 'cy', 'r', 'x0', 'y0', 'x1', 'y1']) if (k in fx) fx[k] *= s; }
       const life = d.heavy ? 0.2 : 0.14;
       this.fx.push(Object.assign(fx, { fid: f.id, face: f.face, gdir: f.gdir, life, max: life }));
     }
@@ -505,7 +508,9 @@ export class Renderer {
     };
     for (const f of W.fighters) {
       if (f.dead) continue;
-      box(f, f.invulnT > 0 ? '#4aa8ff' : '#4dff6a');
+      const hb = hurtBox(f);
+      if (hb !== f) { c.globalAlpha = 0.45; box(f, '#ffffff'); c.globalAlpha = 1; }   // the body, when the hurtbox differs
+      box(hb, f.invulnT > 0 ? '#4aa8ff' : '#4dff6a');
       if (f.state === 'attack' && f.atk && f.atk.box) { c.globalAlpha = 0.3; rect(c, f.atk.box.x, f.atk.box.y, f.atk.box.w, f.atk.box.h, '#ff2a2a'); c.globalAlpha = 1; box(f.atk.box, '#ff2a2a'); }
     }
     for (const p of W.projectiles) box(p, '#ffe14a');

@@ -3,7 +3,7 @@
 
 import { T, VW, LH, STEP, PHYS } from './const.js';
 import { TL, TP, BREAK_HP, CRUMBLE_DELAY, REGROW_CRUMBLE, REGROW_BREAK, SPIKE_DIR } from './tiles.js';
-import { moveX, moveY, overlapTiles, eachTile, rectsOverlap, embedded } from './physics.js';
+import { moveX, moveY, overlapTiles, eachTile, rectsOverlap, embedded, hurtBox } from './physics.js';
 import { Fighter, updateFighter, NO_INPUT, eachTileUnderFeet } from './fighter.js';
 import { ITEMS } from './moves.js';
 
@@ -138,6 +138,8 @@ export class World {
 
   attackBox(f, def) {
     let [ox, oy, w, h] = def.box;
+    const s = PHYS.atkSize;
+    if (s !== 1) { ox *= s; oy *= s; w *= s; h *= s; }   // grows outward from the fighter's centre
     if (f.face < 0) ox = -ox - w;
     if (f.gdir < 0) oy = -oy - h;
     return { x: f.cx + ox, y: f.cy + oy, w, h };
@@ -150,7 +152,7 @@ export class World {
     let pogo = false;
     for (const v of this.fighters) {
       if (v === f || v.dead || v.invulnT > 0) continue;
-      if (!rectsOverlap(r, v)) continue;
+      if (!rectsOverlap(r, hurtBox(v))) continue;
       const last = a.hitIds.get(v.id);
       if (last !== undefined && (!d.multi || this.time - last < d.multi)) continue;
       let face = f.face;
@@ -209,9 +211,10 @@ export class World {
   shockwave(f, power) {
     const gd = f.gdir;
     const fy = gd > 0 ? f.y + f.h : f.y;
-    const r = { x: f.cx - 22, y: gd > 0 ? fy - 8 : fy - 2, w: 44, h: 10 };
+    const s = PHYS.atkSize;
+    const r = { x: f.cx - 22 * s, y: gd > 0 ? fy - 8 * s : fy - 2 * s, w: 44 * s, h: 10 * s };
     for (const v of this.fighters) {
-      if (v === f || v.dead || v.invulnT > 0 || !rectsOverlap(r, v)) continue;
+      if (v === f || v.dead || v.invulnT > 0 || !rectsOverlap(r, hurtBox(v))) continue;
       const s = Math.sign(v.cx - f.cx) || 1;
       this.hitFighter(f, v, { dmg: Math.round(5 * power), base: 150, growth: 90 * power }, [s * 0.5, -0.87 * gd]);
     }
@@ -227,8 +230,9 @@ export class World {
     for (const v of this.fighters) {
       if (v.dead || v.invulnT > 0) continue;
       const d = Math.hypot(v.cx - x, v.cy - y);
-      if (d > R + 6) continue;
-      const k = Math.max(0.45, 1 - d / (R + 6));
+      const reach = R + 6 * PHYS.hurtSize;
+      if (d > reach) continue;
+      const k = Math.max(0.45, 1 - d / reach);
       let dx = v.cx - x, dy = v.cy - y - 6;
       if (Math.abs(dx) + Math.abs(dy) < 1) dy = -1;
       this.hitFighter(this.get(p.owner) || null, v, { dmg: Math.round(16 * k), base: 220 * k, growth: 290 * k }, [dx, dy]);
@@ -501,7 +505,7 @@ export class World {
         for (const v of this.fighters) {
           if (v.dead || v.invulnT > 0 || p.hitIds.has(v.id)) continue;
           if (v.id === p.owner && !(p.type === 'bomb' && p.t > 0.3)) continue;
-          if (!rectsOverlap(p, v)) continue;
+          if (!rectsOverlap(p, hurtBox(v))) continue;
           if (p.type === 'bomb') { this.explode(p); remove = true; break; }
           p.hitIds.add(v.id);
           const sx = Math.sign(p.vx) || 1;
