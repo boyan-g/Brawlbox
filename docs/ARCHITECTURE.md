@@ -121,6 +121,8 @@ with reduced gravity, and its speed drops by `launchDecay` per second. When it h
 2. Projectile behaviour (bouncing, sticking, returning, exploding) is in `updateProjectiles()` in `world.js`.
 3. Sprite: add a text sprite to `sprites.js` (`pivot` = where the hand holds it), and its held angle in
    `poseFor()` in `render.js`.
+4. Slash trail: `slashFor()` in `render.js` picks a crescent or streak from the move's `pose` and `swing`;
+   set the weapon's reach in `WEAPON_REACH` there.
 
 ## Adding a theme
 

@@ -307,6 +307,7 @@ export function startHost({ local, base }) {
       case 'swing': if (!e.fire) sfx.play(e.heavy ? 'heavy' : 'swing'); break;
       case 'charge': sfx.play('charge'); break;
       case 'hit':
+        if (e.melee) renderer.hitFx(e, S.world);
         sfx.play('hit', { strength: e.speed });
         buzz(e.vic, [Math.round(20 + Math.min(90, e.speed / 7))]);
         if (e.att) buzz(e.att, [12]);

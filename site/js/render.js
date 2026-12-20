@@ -46,6 +46,62 @@ function pline(c, x0, y0, x1, y1, col, th = 1) {
   }
 }
 
+// A line drawn as horizontal runs `w` pixels wide (a torso that stays the same width when leaning)
+function wideLine(c, x0, y0, x1, y1, w, col) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  c.fillStyle = col;
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1), o = Math.floor(w / 2);
+  for (let i = 0; i <= n; i++) {
+    const px = Math.round(x0 + (x1 - x0) * i / n), py = Math.round(y0 + (y1 - y0) * i / n);
+    c.fillRect(px - o, py, w, 1);
+  }
+}
+
+// ---------- slash shapes for each kind of melee move
+const D2R = Math.PI / 180;
+const WEAPON_REACH = { sword: 14, hammer: 13, nunchaku: 11, spear: 24 };
+function slashFor(d, weapon) {
+  const heavy = d.heavy ? 1 : 0;
+  const arc = (cx, cy, r, a0, a1, th, ry = 1) => ({ kind: 'arc', cx, cy, r, a0, a1, th: th + heavy, ry });
+  const line = (x0, y0, x1, y1, th, twin) => ({ kind: 'line', x0, y0, x1, y1, th: th + heavy, twin });
+  switch (d.pose) {
+    case 'punch': case 'punch2': return arc(-1, -1, 9, -0.8, 0.45, 2);
+    case 'palm': return arc(-2, -1, 12, -1.0, 0.8, 3);
+    case 'grab': return arc(-1, -1, 9, -0.6, 0.4, 1);
+    case 'kick': case 'airkick': return arc(-1, 0, 11, 1.1, -0.6, 3);
+    case 'uppercut': return arc(0, -2, 10, 0.7, -1.9, 3);
+    case 'rising': return arc(0, -4, 12, 0.9, -2.2, 3);
+    case 'flipkick': return arc(0, -3, 10, 1.2, -2.4, 3);
+    case 'sweep': return arc(0, 3, 12, Math.PI + 0.25, -0.25, 3, 0.35);
+    case 'spin': return arc(0, 0, 11, -Math.PI / 2, Math.PI * 1.5 - 0.3, 2, 0.9);
+    case 'stomp': return line(-1, 4, -1, 16, 2, [3, -2]);
+    case 'plunge': return line(0, 4, 0, 18, 2, [3, -1]);
+    case 'thrust': { const r = weapon ? WEAPON_REACH[weapon] || 18 : 14; return line(4, -1, 4 + r, -1, 2, [0, 3]); }
+    case 'upthrust': { const r = weapon ? WEAPON_REACH[weapon] || 18 : 14; return line(0, -6, 0, -6 - r, 2, [3, 0]); }
+    case 'slash': case 'upslash': case 'lowslash': case 'slam': {
+      if (!d.swing) return arc(-1, -1, 10, -0.8, 0.6, 2);
+      let a0 = d.swing[0] * D2R, a1 = d.swing[1] * D2R;
+      if (Math.abs(a1 - a0) > Math.PI * 2) a1 = a0 + Math.sign(a1 - a0) * Math.PI * 2;
+      const r = WEAPON_REACH[weapon] || 12, th = weapon === 'hammer' ? 5 : weapon === 'nunchaku' ? 2 : 3;
+      return arc(0, d.pose === 'lowslash' ? 1 : -1.5, r, a0, a1, th);
+    }
+  }
+  return null;
+}
+
+// A straight white slash that tapers to points at both ends
+function streak(c, x, y, ang, len, th, alpha) {
+  const ca = Math.cos(ang), sa = Math.sin(ang), n = Math.max(2, Math.ceil(len));
+  c.globalAlpha = Math.min(1, alpha * 1.4);
+  c.fillStyle = '#ffffff';
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, w = Math.max(0.6, th * Math.sin(Math.PI * u));
+    const px = x + ca * (u - 0.5) * len, py = y + sa * (u - 0.5) * len;
+    for (let o = -w / 2; o <= w / 2; o += 0.8) c.fillRect(Math.round(px - sa * o), Math.round(py + ca * o), 1, 1);
+  }
+  c.globalAlpha = 1;
+}
+
 // ---------- spikes (cached per direction)
 const spikeCache = {};
 function spikeTile(dir) {
@@ -321,6 +377,7 @@ export class Renderer {
     this.flashT = 0; this.time = 0;
     this.debug = { hitboxes: false };
     this.hpShow = new Map();
+    this.fx = []; this.slashed = new WeakMap();   // slash effects; attacks that already made one
   }
   flash(t = 0.08) { this.flashT = t; }
 
@@ -334,7 +391,7 @@ export class Renderer {
       this.bg.width = this.stat.width = vw; this.bg.height = this.stat.height = lh;
       this.world = null;
     }
-    if (this.world !== W) { drawBackground(this.bg, L, P); this.world = W; this.trails.clear(); this.hpShow.clear(); }
+    if (this.world !== W) { drawBackground(this.bg, L, P); this.world = W; this.trails.clear(); this.hpShow.clear(); this.fx = []; }
     const c = this.stat.getContext('2d');
     c.clearRect(0, 0, this.vw, this.lh);
     c.drawImage(this.bg, 0, 0);
@@ -363,12 +420,81 @@ export class Renderer {
     for (const it of W.items) this.drawItem(c, it, t);
     for (const f of W.fighters) this.drawTrail(c, f);
     for (const f of W.fighters) if (!f.dead) this.drawFighter(c, f, W, t);
+    this.spawnSlashes(W);
+    this.drawSlashes(c, W, dt, false);
     this.drawBars(c, W, dt);
     for (const p of W.projectiles) this.drawProjectile(c, p, t);
     this.drawParticles(c, W);
+    this.drawSlashes(c, W, dt, true);
     if (this.debug.hitboxes) this.drawHitboxes(c, W);
     c.restore();
     if (this.flashT > 0) { this.flashT -= dt; c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(0, 0, this.vw, this.lh); }
+  }
+
+  // ---------- slash effects
+  // A white crescent (or a straight streak) traced by each melee attack, attached to the fighter.
+  // Shapes are in "facing right, gravity down" space around the fighter's centre; angles: 0 = forward, + = down.
+  spawnSlashes(W) {
+    for (const f of W.fighters) {
+      if (f.dead || f.state !== 'attack' || !f.atk) continue;
+      const a = f.atk, d = a.def;
+      if (d.fire || a.t < d.start || a.t > d.start + d.active) continue;
+      const last = this.slashed.get(a);
+      if (last !== undefined && !(d.multi && a.t - last > 0.08)) continue;
+      this.slashed.set(a, a.t);
+      const fx = slashFor(d, f.weapon ? f.weapon.type : null);
+      if (!fx) continue;
+      const life = d.heavy ? 0.2 : 0.14;
+      this.fx.push(Object.assign(fx, { fid: f.id, face: f.face, gdir: f.gdir, life, max: life }));
+    }
+  }
+
+  // Bright slash marks where a melee hit lands
+  hitFx(e, W) {
+    const big = e.speed > 400;
+    const len = 10 + Math.min(22, e.speed / 22);
+    const ang = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.5);
+    const life = big ? 0.2 : 0.14;
+    this.fx.push({ kind: 'hit', x: e.x, y: e.y, ang, len, th: big ? 3 : 2, life, max: life, cross: big || Math.random() < 0.5 });
+  }
+
+  drawSlashes(c, W, dt, hits) {
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const s = this.fx[i];
+      if ((s.kind === 'hit') !== hits) continue;
+      s.life -= dt;
+      if (s.life <= 0) { this.fx.splice(i, 1); continue; }
+      const k = s.life / s.max;   // 1 -> 0
+      if (s.kind === 'hit') {
+        const grow = 0.6 + 0.4 * Math.min(1, (1 - k) * 4);
+        streak(c, s.x, s.y, s.ang, s.len * grow, Math.max(1, s.th * k + 0.5), k);
+        if (s.cross) streak(c, s.x, s.y, s.ang + (s.ang > 0 ? -1.35 : 1.35), s.len * 0.55 * grow, Math.max(1, (s.th - 1) * k + 0.5), k);
+        continue;
+      }
+      const f = W.get(s.fid);
+      if (!f || f.dead) { this.fx.splice(i, 1); continue; }
+      const map = (lx, ly) => [f.cx + s.face * lx, f.cy + s.gdir * ly];
+      c.globalAlpha = Math.min(1, k * 1.4);
+      if (s.kind === 'arc') {
+        const span = s.a1 - s.a0, n = Math.max(8, Math.ceil(Math.abs(span) * s.r * 1.6));
+        const th = s.th * (0.55 + 0.45 * k);
+        for (let j = 0; j <= n; j++) {
+          const u = j / n, ang = s.a0 + span * u;
+          const t2 = Math.max(0.6, th * Math.sin(Math.PI * Math.min(1, u * 1.15)));   // thickest just past the middle, pointed ends
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          for (let rr = s.r - t2 / 2; rr <= s.r + t2 / 2; rr += 0.8) {
+            const [px, py] = map(s.cx + ca * rr, s.cy + sa * rr * (s.ry || 1));
+            c.fillStyle = rr < s.r - t2 / 2 + 0.9 ? '#cfeaff' : '#ffffff';
+            c.fillRect(Math.round(px), Math.round(py), 1, 1);
+          }
+        }
+      } else if (s.kind === 'line') {
+        const [x0, y0] = map(s.x0, s.y0), [x1, y1] = map(s.x1, s.y1);
+        streak(c, (x0 + x1) / 2, (y0 + y1) / 2, Math.atan2(y1 - y0, x1 - x0), Math.hypot(x1 - x0, y1 - y0), Math.max(1, s.th * k + 0.4), 1);
+        if (s.twin) { const [a0, b0] = map(s.x0 + s.twin[0], s.y0 + s.twin[1]), [a1, b1] = map(s.x1 + s.twin[0], s.y1 + s.twin[1]); streak(c, (a0 + a1) / 2, (b0 + b1) / 2, Math.atan2(b1 - b0, a1 - a0), Math.hypot(a1 - a0, b1 - b0) * 0.8, 1, 1); }
+      }
+      c.globalAlpha = 1;
+    }
   }
 
   // Debug view: fighter bodies (green, blue while invincible), live attack boxes (red), projectiles (yellow), items (cyan)
@@ -558,30 +684,35 @@ export class Renderer {
     const J = (p) => [O[0] + p[0], O[1] + p[1]];
     const knee = (hip, foot, s) => [(hip[0] + foot[0]) / 2 + s, (hip[1] + foot[1]) / 2];
     const hip = J(P.hip), sh = J(P.sh), head = J(P.head);
+    head[1] += 1;   // head sits right on the shoulders: a shorter, sturdier ninja (the hitbox doesn't change)
     const fB = J(P.fB), fF = J(P.fF), hB = J(P.hB), hF = J(P.hF);
+    const hipB = [hip[0] - 1, hip[1]], hipF = [hip[0] + 1, hip[1]];   // legs a little apart
+    const shB = [sh[0] - 2, sh[1] + 1], shF = [sh[0] + 2, sh[1] + 1];  // arms from the shoulders' edges
     // back limbs
-    const kB = knee(hip, fB, 1);
-    pline(x, hip[0], hip[1], kB[0], kB[1], col.dark, 2); pline(x, kB[0], kB[1], fB[0], fB[1], col.dark, 2);
-    pline(x, sh[0], sh[1], hB[0], hB[1], col.dark, 1); rect(x, hB[0], hB[1], 1, 1, '#d9a87a');
-    // torso
-    pline(x, sh[0], sh[1], hip[0], hip[1], col.main, 3);
-    rect(x, hip[0] - 1, hip[1] - 1, 3, 1, INK);
-    // head (hood with face band)
+    const kB = knee(hipB, fB, 1);
+    pline(x, hipB[0], hipB[1], kB[0], kB[1], col.dark, 2); pline(x, kB[0], kB[1], fB[0], fB[1], col.dark, 2);
+    pline(x, shB[0], shB[1], hB[0], hB[1], col.dark, 2); rect(x, hB[0] - 1, hB[1] - 1, 2, 2, '#d9a87a');
+    // torso: 5 px wide, rounded shoulders, belt
+    wideLine(x, sh[0], sh[1] + 1, hip[0], hip[1], 5, col.main);
+    rect(x, sh[0] - 1, sh[1], 3, 1, col.main);
+    rect(x, hip[0] - 2, hip[1] - 1, 5, 1, INK); rect(x, hip[0] + 1, hip[1] - 1, 1, 1, col.light);
+    // head: 6 px hood with a face band and two eyes
     const hx = head[0], hy = head[1];
-    rect(x, hx - 2, hy - 2, 5, 5, col.main); x.clearRect(hx - 2, hy - 2, 1, 1); x.clearRect(hx + 2, hy - 2, 1, 1);
-    rect(x, hx - 1, hy - 1, 4, 1, col.light);
-    rect(x, hx, hy, 3, 1, SKIN); rect(x, hx + 1, hy, 1, 1, INK);
+    rect(x, hx - 3, hy - 2, 6, 5, col.main);
+    x.clearRect(hx - 3, hy - 2, 1, 1); x.clearRect(hx + 2, hy - 2, 1, 1); x.clearRect(hx - 3, hy + 2, 1, 1);
+    rect(x, hx - 2, hy - 1, 5, 1, col.light);
+    rect(x, hx - 1, hy, 4, 1, SKIN); rect(x, hx, hy, 1, 1, INK); rect(x, hx + 2, hy, 1, 1, INK);
     const wav = Math.round(Math.sin(t * 12 + f.id) * 1);
-    rect(x, hx - 3, hy - 1 + (f.grounded ? 0 : wav), 1, 1, col.light); rect(x, hx - 4, hy + wav, 1, 1, col.light);
+    rect(x, hx - 4, hy - 1 + (f.grounded ? 0 : wav), 1, 1, col.light); rect(x, hx - 5, hy + wav, 1, 1, col.light);
     // front limbs
-    const kF = knee(hip, fF, 1);
-    pline(x, hip[0], hip[1], kF[0], kF[1], col.dark, 2); pline(x, kF[0], kF[1], fF[0], fF[1], col.dark, 2);
-    rect(x, fF[0], fF[1], 2, 1, INK); rect(x, fB[0] - 1, fB[1], 2, 1, INK);
-    pline(x, sh[0], sh[1], hF[0], hF[1], col.main, 1); rect(x, hF[0], hF[1], 1, 1, SKIN);
+    const kF = knee(hipF, fF, 1);
+    pline(x, hipF[0], hipF[1], kF[0], kF[1], col.dark, 2); pline(x, kF[0], kF[1], fF[0], fF[1], col.dark, 2);
+    rect(x, fF[0], fF[1], 3, 1, INK); rect(x, fB[0] - 2, fB[1], 3, 1, INK);
+    pline(x, shF[0], shF[1], hF[0], hF[1], col.main, 2); rect(x, hF[0] - 1, hF[1] - 1, 2, 2, SKIN);
     // weapon
     if (P.weapon) drawSprite(x, P.weapon.name, hF[0], hF[1], P.weapon.angle);
     // wings when gliding
-    if (f.gliding) { rect(x, sh[0] - 6, sh[1] - 2, 4, 1, '#ffffff'); rect(x, sh[0] + 3, sh[1] - 2, 4, 1, '#ffffff'); rect(x, sh[0] - 5, sh[1] - 1, 3, 1, '#bff3ff'); rect(x, sh[0] + 3, sh[1] - 1, 3, 1, '#bff3ff'); }
+    if (f.gliding) { rect(x, sh[0] - 7, sh[1] - 2, 4, 1, '#ffffff'); rect(x, sh[0] + 4, sh[1] - 2, 4, 1, '#ffffff'); rect(x, sh[0] - 6, sh[1] - 1, 3, 1, '#bff3ff'); rect(x, sh[0] + 4, sh[1] - 1, 3, 1, '#bff3ff'); }
 
     // outline silhouette
     const fs = this.fs, s = fs.getContext('2d');
@@ -622,7 +753,6 @@ export class Renderer {
       this.hpShow.set(f.id, shown);
       const bw = 12, bx = Math.round(f.cx - bw / 2);
       const by = f.gdir > 0 ? Math.round(f.y - 5) : Math.round(f.y + f.h + 3);
-      rect(c, bx - 1, by - 1, bw + 2, 4, INK);
       rect(c, bx, by, bw, 2, '#c4282e');
       if (shown > hp) rect(c, bx, by, Math.round(bw * shown), 2, '#ffffff');
       const gw = Math.round(bw * hp);

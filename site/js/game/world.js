@@ -131,7 +131,7 @@ export class World {
     v.hurtFlash = 0.2;
     this.freeze = Math.max(this.freeze, Math.min(0.15, 0.02 + dmg * 0.0045 + (speed > 400 ? 0.03 : 0)) * PHYS.hitstopMul);
     if (speed > 300) this.shake(Math.min(5, speed / 140), 0.25);
-    this.emit('hit', { x: v.cx, y: v.cy, speed, dmg, att: att ? att.id : null, vic: v.id, heavy: !!spec.heavy });
+    this.emit('hit', { x: v.cx, y: v.cy, speed, dmg, att: att ? att.id : null, vic: v.id, heavy: !!spec.heavy, melee: !!spec.pose });
     this.puff(v.cx, v.cy, 6 + Math.min(14, dmg), { c: '#fff7c2', sp: 90 + speed * 0.3, life: 0.25 });
     if (speed > 330) this.particles.push({ kind: 'ring', x: v.cx, y: v.cy, r: 2, vr: 160, life: 0.2, max: 0.2, c: '#fff7c2' });
   }
