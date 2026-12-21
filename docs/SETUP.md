@@ -103,7 +103,7 @@ website's presets show up in the list under *This website* (the default has a â˜
 settings for everyone, delete `site/settings.json` and push, or download with the name *Original*.
 
 Address options: `?host&bots=3` starts with 3 CPU fighters, `?host&level=frost-K7F2Q` loads a level by code
-(`?host&level=large-frost-K7F2Q` for a Large one).
+(`?host&level=large-frost-K7F2Q` for a Large one, `?host&level=calm-K7F2Q` for a level style).
 
 ### Characters
 
@@ -135,6 +135,7 @@ node tools/sim.mjs 20 4        # 20 CPU-only matches with 4 fighters: crashes, s
 node tools/sim.mjs 30 4 easy   # same with Easy CPUs (easy | normal | hard)
 node tools/sim.mjs 60 3 mix    # Easy vs Normal vs Hard: how many matches each level wins
 node tools/sim.mjs 12 6 normal large   # 6 Normal CPUs in Large arenas (normal | large | huge)
+node tools/sim.mjs 10 4 normal normal danger   # on one level style (clean | calm | balanced | chaos | playground | danger)
 BB_TUNE='{"atkSize":1.5}' node tools/sim.mjs 12 4   # same with tuning values changed (PHYS names, not %)
 node tools/print-level.mjs large-K7F2Q # print a Large level
 node tools/print-level.mjs K7F2Q frost-AB12    # print levels as text

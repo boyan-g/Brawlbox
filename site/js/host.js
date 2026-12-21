@@ -1,6 +1,6 @@
 // The big screen: lobby with QR code, warm-up, matches, results.
 
-import { generate, THEMES, THEME_KEYS } from './game/gen.js';
+import { generate, THEMES, THEME_KEYS, MOODS, MOOD_KEYS } from './game/gen.js';
 import { randomSeed } from './game/rng.js';
 import { World } from './game/world.js';
 import { Bot, BOT_LEVELS } from './game/bot.js';
@@ -30,7 +30,7 @@ export function startHost({ local, base }) {
 
   const S = {
     code, phase: 'lobby', players: [], nextFid: 1,
-    settings: Object.assign({ stocks: 3, items: true, theme: 'random', cpu: 'normal', size: 'normal' }, store.get('settings', {})),
+    settings: Object.assign({ stocks: 3, items: true, theme: 'random', cpu: 'normal', size: 'normal', mood: 'balanced' }, store.get('settings', {})),
     level: null, world: null, countdown: 0, slowmo: 0, overT: 0, eliminated: [],
   };
   const fidMap = new Map(), cidMap = new Map();
@@ -196,12 +196,15 @@ export function startHost({ local, base }) {
 
   // ---- levels and phases
   // A typed level code carries its own arena size (no size = Normal); new random levels use the Arena setting.
+  // "Random style" picks one of these for each new level (Clean and Chaos only when chosen)
+  const RANDOM_MOODS = ['calm', 'balanced', 'wild', 'playground', 'danger'];
   function newLevel(code) {
     const th = S.settings.theme, sz = ARENAS[S.settings.size] ? S.settings.size : 'normal';
-    const seed = code || ((sz !== 'normal' ? sz + '-' : '') + (th === 'random' ? '' : th + '-') + randomSeed());
+    let md = MOODS[S.settings.mood] ? S.settings.mood : S.settings.mood === 'random' ? RANDOM_MOODS[Math.floor(Math.random() * RANDOM_MOODS.length)] : 'balanced';
+    const seed = code || ((sz !== 'normal' ? sz + '-' : '') + (md !== 'wild' ? md + '-' : '') + (th === 'random' ? '' : th + '-') + randomSeed());
     S.level = generate(seed);
     if (S.level.size !== S.settings.size) { S.settings.size = S.level.size; saveSettings(); $('#sizeSel').value = S.level.size; }
-    $('#levelName').textContent = S.level.name + (S.level.size !== 'normal' ? ' · ' + ARENAS[S.level.size].name : '');
+    $('#levelName').textContent = S.level.name + ' · ' + MOODS[S.level.mood].name + (S.level.size !== 'normal' ? ' · ' + ARENAS[S.level.size].name : '');
     $('#levelCode').textContent = S.level.seed;
   }
   function makeWorld(mode) {
@@ -258,9 +261,16 @@ export function startHost({ local, base }) {
   if (!ARENAS[S.settings.size]) S.settings.size = 'normal';
   sizeSel.value = S.settings.size;
   sizeSel.addEventListener('change', () => { S.settings.size = sizeSel.value; saveSettings(); newLevel(); enterLobby(); sizeSel.blur(); });
+  const moodSel = $('#moodSel');
+  moodSel.innerHTML = MOOD_KEYS.map(k => `<option value="${k}">Style: ${MOODS[k].name}</option>`).join('') + '<option value="random">Style: Random</option>';
+  if (!MOODS[S.settings.mood] && S.settings.mood !== 'random') S.settings.mood = 'balanced';
+  moodSel.value = S.settings.mood;
+  const moodAbout = () => { $('#moodAbout').textContent = S.settings.mood === 'random' ? 'A different style every level (not Clean or Chaos)' : MOODS[S.settings.mood].about; };
+  moodAbout();
+  moodSel.addEventListener('change', () => { S.settings.mood = moodSel.value; saveSettings(); moodAbout(); newLevel(); enterLobby(); moodSel.blur(); });
   $('#btnNewLevel').addEventListener('click', () => { newLevel(); enterLobby(); });
   $('#levelCode').addEventListener('click', () => {
-    const c = prompt('Level code (e.g. K7F2Q, frost-K7F2Q or large-frost-K7F2Q):', S.level.seed);
+    const c = prompt('Level code (e.g. K7F2Q, frost-K7F2Q, calm-K7F2Q or large-chaos-frost-K7F2Q):', S.level.seed);
     if (c && c.trim()) { newLevel(c.trim()); enterLobby(); }
   });
   $('#stockMinus').addEventListener('click', () => { S.settings.stocks = Math.max(1, S.settings.stocks - 1); saveSettings(); updateLobby(); });

@@ -17,13 +17,14 @@ const matches = +process.argv[2] || 20;
 const players = +process.argv[3] || 4;
 const levelArg = process.argv[4] || 'hard';
 const sizeArg = process.argv[5] || 'normal';
+const moodArg = process.argv[6] || '';       // level style: clean, calm, balanced, chaos, playground, danger (none = wild)
 const wins = {}, entries = {};
 const maxSecs = 240;
 
 let totalKO = 0, koPct = [], causes = {}, durations = [], timeouts = 0, problems = 0, events = {};
 const t0 = Date.now();
 for (let m = 0; m < matches; m++) {
-  const seed = (sizeArg !== 'normal' ? sizeArg + '-' : '') + THEME_KEYS[m % THEME_KEYS.length] + '-M' + m;
+  const seed = (sizeArg !== 'normal' ? sizeArg + '-' : '') + (moodArg ? moodArg + '-' : '') + THEME_KEYS[m % THEME_KEYS.length] + '-M' + m;
   const level = generate(seed);
   const W = new World(level, { mode: 'match', stocks: 3, items: true });
   const bots = [];

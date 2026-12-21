@@ -204,6 +204,21 @@ Add an entry to `THEMES` in `gen.js` (how often each piece appears) and a palett
     model is cautious (single and double jumps, no wall jumps or dashes), so real play always has more options.
 12. If any rule fails, try again with the next sub-seed (usually 1 or 2 tries, about 2 ms per level).
 
+### Level styles
+
+`MOODS` in `gen.js` sets how much of everything goes in. Each value scales the theme's own odds, so a Calm Frost
+Cavern still has ice and icicles, just less of them: `floor` (height steps and the highest the floor gets),
+`pit` and `bridge`, `zones` (gravity flip, low gravity, fans), `pillars`, `plat` and `platLen` (how many platforms
+and how long), `special` (odds of crumble, bounce, slime, ice and conveyor platforms, as one number or per type),
+`floorSpecial`, `ledges`, `springs`, `breakables`, `spikes`, `icicles`, `movers`, `portals`, and `rolls` (how many
+tries for pits, spike patches and movers). `minPlaced` and `minNodes` are what a level needs to be accepted, so
+sparse styles aren't rejected for being sparse.
+
+`wild` is the original generator with every value at 1, and a code without a style uses it, so old codes give
+exactly the same levels (checked with a fingerprint of 180 levels across all sizes). To add a style, add an entry
+to `MOODS`; it shows up in the lobby and works in codes. `node tools/sim.mjs 10 4 normal normal chaos` plays CPU
+matches on a style.
+
 ## Level format (for the editor)
 
 `Level.toJSON()` / `Level.fromJSON()`:

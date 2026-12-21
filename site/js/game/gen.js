@@ -47,19 +47,67 @@ export const THEMES = {
 };
 export const THEME_KEYS = Object.keys(THEMES);
 
+// Level styles: how much of everything. Each value scales the theme's own odds (1 = as the theme says).
+//   floor: [height steps, max height]   pit/zones/...: multipliers   plat: [min, max] platforms   platLen: [min, max]
+//   special: odds of the non-plain platforms (crumble, bounce, slime, ice, conveyor), a number or per type
+//   rolls: how many tries for pits, spikes and movers   minPlaced / minNodes: what a level needs to be accepted
+// 'wild' is the original generator: a code without a style still makes exactly the same level.
+export const MOODS = {
+  clean: {
+    name: 'Clean', about: 'Flat floor, a few plain platforms, no hazards',
+    floor: [[0], 0], pit: 0, bridge: 0, zones: 0, pillars: 0.35, plat: [4, 5], platLen: [5, 9], special: 0, floorSpecial: 0,
+    ledges: 0.3, springs: 0, breakables: 0.35, spikes: 0, icicles: 0, movers: 0, portals: 0, rolls: 1, minPlaced: 3, minNodes: 45,
+  },
+  calm: {
+    name: 'Calm', about: 'Gentle floor, mostly plain platforms, the odd hazard',
+    floor: [[-1, 0, 0, 0, 1], 2], pit: 0.35, bridge: 0.85, zones: 0.3, pillars: 0.5, plat: [4, 6], platLen: [4, 8], special: 0.3, floorSpecial: 0.35,
+    ledges: 0.45, springs: 0.5, breakables: 0.6, spikes: 0.25, icicles: 0.3, movers: 0.35, portals: 0.35, rolls: 1, minPlaced: 3, minNodes: 60,
+  },
+  balanced: {
+    name: 'Balanced', about: 'A bit of everything, not too much',
+    floor: [[-1, -1, 0, 0, 0, 1, 1], 3], pit: 0.65, bridge: 0.65, zones: 0.6, pillars: 0.75, plat: [5, 7], platLen: [3, 8], special: 0.6, floorSpecial: 0.6,
+    ledges: 0.5, springs: 0.8, breakables: 0.8, spikes: 0.6, icicles: 0.6, movers: 0.65, portals: 0.65, rolls: 1, minPlaced: 4, minNodes: 75,
+  },
+  wild: {
+    name: 'Wild', about: 'The original: anything the theme has',
+    floor: [[-2, -1, 0, 0, 0, 1, 2], 4], pit: 1, bridge: 0.45, zones: 1, pillars: 1, plat: [5, 8], platLen: [3, 8], special: 1, floorSpecial: 1,
+    ledges: 0.55, springs: 1, breakables: 1, spikes: 1, icicles: 1, movers: 1, portals: 1, rolls: 1, minPlaced: 4, minNodes: 90,
+  },
+  chaos: {
+    name: 'Chaos', about: 'Everything, turned up',
+    floor: [[-2, -1, 0, 1, 2], 4], pit: 1.5, bridge: 0.35, zones: 1.7, pillars: 1.4, plat: [7, 10], platLen: [3, 7], special: 1.8, floorSpecial: 2,
+    ledges: 0.7, springs: 1.6, breakables: 1.5, spikes: 1.6, icicles: 1.5, movers: 1.7, portals: 1.5, rolls: 2, minPlaced: 5, minNodes: 90,
+  },
+  playground: {
+    name: 'Playground', about: 'Springs, bouncers, movers and portals; nothing that hurts',
+    floor: [[-1, 0, 0, 0, 1], 2], pit: 0, bridge: 0, zones: 1.4, pillars: 0.5, plat: [6, 8], platLen: [3, 8],
+    special: { bounce: 2.5, slime: 1.5, crumble: 0.3, ice: 1, conveyor: 1 }, addPlat: { bounce: 1.2 }, floorSpecial: 1.2, addFloor: { bounce: 1 },
+    ledges: 0.6, springs: 2, breakables: 1.2, spikes: 0, icicles: 0, movers: 1.7, portals: 1.6, rolls: 1, minPlaced: 4, minNodes: 75,
+  },
+  danger: {
+    name: 'Danger', about: 'Fewer platforms, lots of spikes and lava',
+    floor: [[-1, 0, 0, 0, 1], 2], pit: 1.7, bridge: 0.75, zones: 0.4, pillars: 1.2, plat: [4, 6], platLen: [3, 7],
+    special: { crumble: 2.5, bounce: 0.5, slime: 0.5, ice: 0.6, conveyor: 0.6 }, floorSpecial: 0.5,
+    ledges: 0.5, springs: 0.6, breakables: 0.5, spikes: 2.2, icicles: 1.6, movers: 0.6, portals: 0.4, rolls: 2, minPlaced: 3, minNodes: 65,
+  },
+};
+export const MOOD_KEYS = Object.keys(MOODS);
+
 const MIRROR = { [TL.CONV_L]: TL.CONV_R, [TL.CONV_R]: TL.CONV_L, [TL.SPIKE_L]: TL.SPIKE_R, [TL.SPIKE_R]: TL.SPIKE_L };
 const mirrorTile = id => MIRROR[id] ?? id;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function generate(seed, opts = {}) {
-  // A level code is "SEED", optionally with an arena size and/or theme in front:
-  // "K7F2Q", "frost-K7F2Q", "large-K7F2Q", "huge-frost-K7F2Q". No size means Normal.
+  // A level code is "SEED", optionally with an arena size, a style and/or a theme in front:
+  // "K7F2Q", "frost-K7F2Q", "calm-K7F2Q", "huge-chaos-frost-K7F2Q". No size means Normal, no style means Wild.
   const parts = String(seed || 'BRAWL').trim().split('-');
   let forced = opts.theme && THEMES[opts.theme] ? opts.theme : null;
   let size = opts.size && ARENAS[opts.size] ? opts.size : 'normal';
+  let mood = opts.mood && MOODS[opts.mood] ? opts.mood : 'wild';
   while (parts.length > 1) {
     const w = parts[0].toLowerCase();
     if (ARENAS[w]) { size = w; parts.shift(); }
+    else if (MOODS[w]) { mood = w; parts.shift(); }
     else if (THEMES[w]) { forced = w; parts.shift(); }
     else break;
   }
@@ -67,19 +115,26 @@ export function generate(seed, opts = {}) {
   const baseRng = makeRng(seedStr);
   const picked = baseRng.pick(THEME_KEYS);
   const theme = forced || picked;
-  const code = (size !== 'normal' ? size + '-' : '') + (forced && forced !== picked ? forced + '-' : '') + seedStr;
+  const code = (size !== 'normal' ? size + '-' : '') + (mood !== 'wild' ? mood + '-' : '') + (forced && forced !== picked ? forced + '-' : '') + seedStr;
   const A = ARENAS[size];
-  const finish = (L, attempts) => { L.seed = code; L.size = size; L.name = THEMES[theme].name; L.attempts = attempts; L.dirty = []; return L; };
+  const finish = (L, attempts) => { L.seed = code; L.size = size; L.mood = mood; L.name = THEMES[theme].name; L.attempts = attempts; L.dirty = []; return L; };
   for (let attempt = 0; attempt < 60; attempt++) {
     const rng = makeRng(seedStr + '#' + attempt);
-    const L = tryGenerate(rng, theme, A);
+    const L = tryGenerate(rng, theme, A, MOODS[mood]);
     if (L) return finish(L, attempt + 1);
   }
   return finish(fallback(theme, A), -1);
 }
 
-function tryGenerate(rng, themeKey, A) {
+function tryGenerate(rng, themeKey, A, M = MOODS.wild) {
   const TH = THEMES[themeKey];
+  // the style's platform and floor odds
+  const plainType = k => k === 'oneway' || k === 'solid';
+  const platW = {}, floorW = {};
+  for (const [k, v] of Object.entries(TH.plat)) platW[k] = plainType(k) ? v : v * (typeof M.special === 'object' ? (M.special[k] ?? 1) : M.special);
+  for (const [k, v] of Object.entries(M.addPlat || {})) platW[k] = (platW[k] || 0) + v;
+  for (const [k, v] of Object.entries(TH.floor)) floorW[k] = k === 'none' ? v : v * M.floorSpecial;
+  for (const [k, v] of Object.entries(M.addFloor || {})) floorW[k] = (floorW[k] || 0) + v;
   const W = A.w, H = A.h;
   const MID = W / 2;              // columns 0..MID-1 are the left half
   const FLOOR = H - 3;            // top row of a flat floor
@@ -103,7 +158,7 @@ function tryGenerate(rng, themeKey, A) {
   let x = 1, h = rng.int(0, 2);
   while (x < MID) {
     const len = rng.int(3, Math.round(8 * kx));
-    const nh = clamp(h + rng.pick([-2, -1, 0, 0, 0, 1, 2]), 0, Math.round(4 * ky));
+    const nh = clamp(h + rng.pick(M.floor[0]), 0, Math.round(M.floor[1] * ky));
     for (let i = 0; i < len && x < MID; i++) ft[x++] = FLOOR - nh;
     h = nh;
   }
@@ -111,7 +166,7 @@ function tryGenerate(rng, themeKey, A) {
 
   // ---- pits
   const pitCols = new Set();
-  for (let pi = 0; pi < Math.max(1, Math.round(ka * 0.6)); pi++) if (rng.chance(TH.pit)) {
+  for (let pi = 0; pi < Math.max(1, Math.round(ka * 0.6 * M.rolls)); pi++) if (rng.chance(TH.pit * M.pit)) {
     let cols = [];
     if (rng.chance(0.5)) { const half = rng.int(2, 3); for (let c = MID - half; c < MID; c++) cols.push(c); }
     else { const wd = rng.int(3, 5), x0 = rng.int(5, MID - 3 - wd); for (let c = x0; c < x0 + wd; c++) cols.push(c); }
@@ -124,24 +179,24 @@ function tryGenerate(rng, themeKey, A) {
     }
     // keep the pit sides solid down to the base
     for (const c of [left, right]) if (c >= 1 && c < MID) for (let y = ft[c]; y <= H - 2; y++) set(c, y, TL.SOLID);
-    if (rng.chance(0.45)) {
+    if (rng.chance(M.bridge)) {
       const by = Math.max(ft[left], ft[right < MID ? right : left]);
       for (const c of cols) set(c, by, rng.chance(0.75) ? TL.CRUMBLE : TL.BREAK);
     }
   }
 
   // ---- zones (reserve their space before platforms)
-  if (rng.chance(TH.flip)) {
+  if (rng.chance(TH.flip * M.zones)) {
     const k = rng.int(4, Math.round(6 * kx)), zr = rng.int(5, 7);
     L.zones.push({ type: 'flip', x: (MID - k) * T, y: T, w: 2 * k * T, h: zr * T });
     reserve(MID - k - 1, 1, MID - 1, zr + 2);
   }
-  if (rng.chance(TH.low)) {
+  if (rng.chance(TH.low * M.zones)) {
     const k = rng.int(Math.round(6 * kx), Math.round(9 * kx)), y0 = rng.int(2, 5), y1 = rng.int(Math.round(13 * ky), Math.round(17 * ky));
     L.zones.push({ type: 'low', x: (MID - k) * T, y: y0 * T, w: 2 * k * T, h: (y1 - y0) * T });
   }
   const fans = [];
-  for (let wi = 0; wi < Math.round(kx); wi++) if (rng.chance(TH.wind)) {
+  for (let wi = 0; wi < Math.round(kx); wi++) if (rng.chance(TH.wind * M.zones)) {
     for (let tries = 0; tries < 20; tries++) {
       const c = rng.int(3, MID - 4);
       if (pitCols.has(c) || pitCols.has(c + 1) || ft[c] !== ft[c + 1]) continue;
@@ -155,7 +210,7 @@ function tryGenerate(rng, themeKey, A) {
 
   // ---- pillars
   const pillars = [];
-  for (let pli = 0; pli < Math.round(kx); pli++) if (rng.chance(TH.pillars)) {
+  for (let pli = 0; pli < Math.round(kx); pli++) if (rng.chance(TH.pillars * M.pillars)) {
     for (let tries = 0; tries < 20; tries++) {
       const px = rng.int(5, MID - 5), pw = rng.int(1, 2);
       let bad = pillars.some(p => px + pw + 2 >= p.x0 && px - 2 <= p.x1);
@@ -165,11 +220,11 @@ function tryGenerate(rng, themeKey, A) {
         const ph = rng.int(3, 5), top = Math.min(ft[px], ft[px + pw - 1]) - ph;
         for (let c = px; c < px + pw; c++) for (let y = top; y < ft[c]; y++) set(c, y, TL.SOLID);
         pillars.push({ x0: px, x1: px + pw - 1, y0: top, y1: FLOOR, floor: true });
-        if (rng.chance(TH.spikes * 0.6)) for (let y = top + 1; y < top + 3; y++) set(px, y, TL.SPIKE_L);
+        if (rng.chance(TH.spikes * M.spikes * 0.6)) for (let y = top + 1; y < top + 3; y++) set(px, y, TL.SPIKE_L);
       } else {
         const ph = rng.int(3, 5);
         for (let c = px; c < px + pw; c++) for (let y = 1; y <= ph; y++) set(c, y, TL.SOLID);
-        if (rng.chance(Math.max(TH.icicles, TH.spikes))) for (let c = px; c < px + pw; c++) set(c, ph + 1, TL.SPIKE_D);
+        if (rng.chance(Math.max(TH.icicles * M.icicles, TH.spikes * M.spikes))) for (let c = px; c < px + pw; c++) set(c, ph + 1, TL.SPIKE_D);
         pillars.push({ x0: px, x1: px + pw - 1, y0: 1, y1: ph + 1, floor: false });
       }
       break;
@@ -195,24 +250,24 @@ function tryGenerate(rng, themeKey, A) {
     surfaces.push({ x0: MID - k + 1, x1: MID - 1, y });
   }
   // ledges on the side walls (good for wall jumps)
-  for (let li = 0; li < Math.round(ky); li++) if (rng.chance(0.55)) {
+  for (let li = 0; li < Math.round(ky); li++) if (rng.chance(M.ledges)) {
     const y = rng.int(7, H - 9), len = rng.int(2, 4);
     let ok = true;
     for (let yy = y - 3; yy <= y + 2 && ok; yy++) for (let c = 1; c <= len + 2 && ok; c++) if (!empty(c, yy) || reserved[yy * W + c]) ok = false;
     if (ok && ft[1] >= y + 3) { for (let c = 1; c <= len; c++) set(c, y, TL.SOLID); surfaces.push({ x0: 1, x1: len, y }); }
   }
-  const target = Math.round(rng.int(5, 8) * ka);
+  const target = Math.round(rng.int(M.plat[0], M.plat[1]) * ka);
   let placed = 0;
   for (let tries = 0; placed < target && tries < 400 * ka; tries++) {
     const S = rng.pick(surfaces);
-    const type = rng.weighted(TH.plat);
+    const type = rng.weighted(platW);
     const thick = type === 'solid' && rng.chance(0.3) ? 2 : 1;
     const y = S.y - rng.int(3, 6);
     if (y < 4) continue;
     let x0, x1;
     if (rng.chance(0.22)) { const half = rng.int(2, Math.round(5 * kx)); x0 = MID - half; x1 = MID - 1; }
     else {
-      const len = rng.int(3, Math.round(8 * kx));
+      const len = rng.int(M.platLen[0], Math.round(M.platLen[1] * kx));
       const lo = Math.max(1, S.x0 - len - 2), hi = Math.min(MID - 2 - len, S.x1 + 3);
       if (hi < lo) continue;
       x0 = rng.int(lo, hi); x1 = x0 + len - 1;
@@ -230,17 +285,17 @@ function tryGenerate(rng, themeKey, A) {
     if (!ok) continue;
     const id = { oneway: TL.ONEWAY, solid: TL.SOLID, crumble: TL.CRUMBLE, bounce: TL.BOUNCE, slime: TL.SLIME, ice: TL.ICE, conveyor: rng.chance(0.5) ? TL.CONV_L : TL.CONV_R }[type];
     for (let c = x0; c <= x1; c++) { set(c, y, id); if (thick === 2) set(c, y + 1, TL.SOLID); }
-    if (type === 'solid' && rng.chance(TH.icicles * 0.5 + TH.spikes * 0.15) && empty(x0, y + thick + 1)) {
+    if (type === 'solid' && rng.chance(TH.icicles * M.icicles * 0.5 + TH.spikes * M.spikes * 0.15) && empty(x0, y + thick + 1)) {
       for (let c = x0 + 1; c < x1; c++) if (rng.chance(0.5)) set(c, y + thick, TL.SPIKE_D);
     }
     surfaces.push({ x0, x1: Math.min(x1, MID - 1), y });
     placed++;
   }
-  if (placed < Math.round(4 * ka)) return null;
+  if (placed < Math.round(M.minPlaced * ka)) return null;
 
   // ---- floor surfaces (ice, conveyors, bounce patches)
   for (const S of surfaces.filter(s => s.y >= FLOOR - 4)) {
-    const kind = rng.weighted(TH.floor);
+    const kind = rng.weighted(floorW);
     if (kind === 'none') continue;
     if (S.x1 - S.x0 < 2) continue;
     if (kind === 'ice') for (let c = S.x0; c <= S.x1; c++) if (get(c, S.y) === TL.SOLID) set(c, S.y, TL.ICE);
@@ -259,7 +314,7 @@ function tryGenerate(rng, themeKey, A) {
 
   // ---- springs where there's a tall open column
   const openAbove = (c, y, n) => { for (let k = 1; k <= n; k++) if (!empty(c, y - k)) return false; return true; };
-  if (rng.chance(TH.springs)) {
+  if (rng.chance(TH.springs * M.springs)) {
     const cands = [];
     for (const S of surfaces) for (let c = S.x0; c <= S.x1; c++) {
       if (c < 2 || c > MID - 2) continue;
@@ -271,7 +326,7 @@ function tryGenerate(rng, themeKey, A) {
   }
 
   // ---- breakable blocks: crate stacks on floors
-  if (rng.chance(TH.breakables)) {
+  if (rng.chance(TH.breakables * M.breakables)) {
     const n = Math.round(rng.int(1, 2) * ka);
     for (let k = 0, tries = 0; k < n && tries < 30 * ka; tries++) {
       const S = rng.pick(surfaces);
@@ -286,7 +341,7 @@ function tryGenerate(rng, themeKey, A) {
   }
 
   // ---- spike patches on the floor
-  for (let si = 0; si < Math.round(kx); si++) if (rng.chance(TH.spikes)) {
+  for (let si = 0; si < Math.round(kx * M.rolls); si++) if (rng.chance(TH.spikes * M.spikes)) {
     const floors = surfaces.filter(s => s.y >= FLOOR - 4 && s.x1 - s.x0 >= 4);
     if (floors.length) {
       const S = rng.pick(floors), wd = rng.int(1, 3), c = rng.int(S.x0 + 1, S.x1 - wd);
@@ -294,7 +349,7 @@ function tryGenerate(rng, themeKey, A) {
     }
   }
   // ---- icicles under the ceiling
-  if (rng.chance(TH.icicles)) {
+  if (rng.chance(TH.icicles * M.icicles)) {
     for (let k = 0; k < Math.round(3 * kx); k++) {
       const c = rng.int(3, MID - 3), wd = rng.int(2, 3);
       for (let cc = c; cc < c + wd; cc++) if (empty(cc, 1) && empty(cc, 2) && empty(cc, 3) && !reserved[W + cc]) set(cc, 1, TL.SPIKE_D);
@@ -304,7 +359,7 @@ function tryGenerate(rng, themeKey, A) {
   // ---- moving platforms
   // a new moving platform's path must stay clear of the ones already placed
   const moverClash = (x1, y1, x2, y2) => L.movers.some(m => x1 < Math.max(m.x1, m.x2) + m.w + 2 * T && x2 > Math.min(m.x1, m.x2) - 2 * T && y1 < Math.max(m.y1, m.y2) + 4 * T && y2 > Math.min(m.y1, m.y2) - 4 * T);
-  for (let mi = 0; mi < Math.round(kx); mi++) if (rng.chance(TH.movers)) {
+  for (let mi = 0; mi < Math.round(kx * M.rolls); mi++) if (rng.chance(TH.movers * M.movers)) {
     if (rng.chance(0.55)) {
       for (let tries = 0; tries < 20; tries++) {
         const r = rng.int(6, H - 8), span = rng.int(4, Math.round(8 * kx));
@@ -332,7 +387,7 @@ function tryGenerate(rng, themeKey, A) {
 
   // ---- navigation graph (static tiles only: breakables count as walls, movers and portals don't help)
   const nav = buildNav(L);
-  if (nav.nodes.length < 90 * ka) return null;
+  if (nav.nodes.length < M.minNodes * ka) return null;
 
   const hazardNear = (c, y) => {
     for (let yy = y - 3; yy <= y + 1; yy++) for (let xx = c - 2; xx <= c + 2; xx++) { const p = TP[get(xx, yy)]; if (p.spike || p.lava) return true; }
@@ -342,7 +397,7 @@ function tryGenerate(rng, themeKey, A) {
   const plain = id => id === TL.SOLID || id === TL.ONEWAY || id === TL.ICE || id === TL.METAL;
 
   // ---- portals: two crossing pairs (low-left <-> high-right and high-left <-> low-right)
-  if (rng.chance(TH.portals)) {
+  if (rng.chance(TH.portals * M.portals)) {
     const cand = nav.nodes.filter(n => n.x >= 2 && n.x <= MID - 4 && plain(get(n.x, n.y)) && !hazardNear(n.x, n.y) && !inZone(n.x, n.y) && empty(n.x, n.y - 3));
     const low = cand.filter(n => n.y >= H - 10), high = cand.filter(n => n.y <= H - 13);
     if (low.length && high.length) {
